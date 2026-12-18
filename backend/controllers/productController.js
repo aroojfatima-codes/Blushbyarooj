@@ -61,7 +61,8 @@ const getProducts = asyncHandler(async (req, res) => {
       .select(CARD_FIELDS)
       .sort(SORTS[req.query.sort] || SORTS.newest)
       .skip(pageSize * (page - 1))
-      .limit(pageSize),
+      .limit(pageSize)
+      .lean(),
   ]);
 
   res.json({ success: true, data: products, page, pages: Math.ceil(total / pageSize), total });
@@ -69,20 +70,21 @@ const getProducts = asyncHandler(async (req, res) => {
 
 // @route GET /api/products/:id
 const getProductById = asyncHandler(async (req, res) => {
-  const product = await Product.findById(req.params.id);
+  const product = await Product.findById(req.params.id).lean();
   if (!product) throw httpError(404, 'We could not find that product');
 
   const relatedProducts = await Product.find({ category: product.category, _id: { $ne: product._id } })
     .select(CARD_FIELDS)
     .sort(SORTS.popular)
-    .limit(4);
+    .limit(4)
+    .lean();
 
-  res.json({ success: true, data: { ...product.toObject(), relatedProducts } });
+  res.json({ success: true, data: { ...product, relatedProducts } });
 });
 
 const collection = (filter, sort) =>
   asyncHandler(async (req, res) => {
-    const products = await Product.find(filter).select(CARD_FIELDS).sort(sort).limit(8);
+    const products = await Product.find(filter).select(CARD_FIELDS).sort(sort).limit(8).lean();
     res.json({ success: true, data: products });
   });
 
@@ -95,7 +97,8 @@ const getProductsByCategory = asyncHandler(async (req, res) => {
   const products = await Product.find({ category: req.params.category })
     .select(CARD_FIELDS)
     .sort(SORTS['rating-desc'])
-    .limit(Math.min(Number(req.query.limit) || 10, 50));
+    .limit(Math.min(Number(req.query.limit) || 10, 50))
+    .lean();
   res.json({ success: true, data: products });
 });
 

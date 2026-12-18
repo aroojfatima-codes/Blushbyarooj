@@ -15,33 +15,34 @@ const {
   getBrands
 } = require('../controllers/productController');
 const { protect, admin } = require('../middleware/auth');
+const publicCache = require('../utils/publicCache');
 
 // PUBLIC APIS (No login required)
 router.route('/')
-  .get(getProducts)
+  .get(publicCache(30), getProducts)
   .post(protect, admin, createProduct);
 
 // Get featured products
-router.get('/featured', getFeaturedProducts);
+router.get('/featured', publicCache(60), getFeaturedProducts);
 
 // Get bestseller products
-router.get('/bestsellers', getBestsellerProducts);
+router.get('/bestsellers', publicCache(60), getBestsellerProducts);
 
 // Get new arrivals
-router.get('/new', getNewArrivals);
+router.get('/new', publicCache(60), getNewArrivals);
 
 // Get all categories
-router.get('/categories', getCategories);
+router.get('/categories', publicCache(60), getCategories);
 
 // Get all brands
-router.get('/brands', getBrands);
+router.get('/brands', publicCache(60), getBrands);
 
 // Get products by category
-router.get('/category/:category', getProductsByCategory);
+router.get('/category/:category', publicCache(60), getProductsByCategory);
 
 // Single product routes
 router.route('/:id')
-  .get(getProductById)
+  .get(publicCache(60), getProductById)
   .put(protect, admin, updateProduct)
   .delete(protect, admin, deleteProduct);
 

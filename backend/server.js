@@ -8,6 +8,7 @@ const express = require('express');
 const cors = require('cors');
 const connectDB = require('./config/db');
 const errorHandler = require('./middleware/errorHandler');
+const publicCache = require('./utils/publicCache');
 const { publicConfig: card } = require('./config/stripe');
 const { watchUnpaidOrders } = require('./utils/cardPayments');
 const { FREE_DELIVERY_FROM, DELIVERY_FEE } = require('./config/shipping');
@@ -39,7 +40,7 @@ app.use('/api/orders', require('./routes/orderRoutes'));
 app.use('/api/messages', require('./routes/messageRoutes'));
 app.use('/api/upload', require('./routes/uploadRoutes'));
 
-app.get('/api/config', (req, res) => {
+app.get('/api/config', publicCache(60), (req, res) => {
   res.json({ success: true, data: { freeDeliveryFrom: FREE_DELIVERY_FROM, deliveryFee: DELIVERY_FEE, card } });
 });
 

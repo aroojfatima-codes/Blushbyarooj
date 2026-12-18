@@ -27,7 +27,7 @@ Open http://localhost:3000. The admin email and password are `ADMIN_EMAIL` and `
 | `backend/.env` | `JWT_SECRET` | Yes. Any long random text |
 | `backend/.env` | `STRIPE_*`, `PKR_PER_USD` | Only for card payments. Without a key, the shop offers cash on delivery |
 | `backend/.env` | `FIREBASE_PROJECT_ID` | Only for Google sign-in. No private key is needed |
-| `backend/.env` | `SMTP_*`, `EMAIL_FROM` | Only for emails. Without it, no order emails are sent and the password reset link is printed in the backend terminal |
+| `backend/.env` | `SMTP_*`, `EMAIL_FROM`, `ORDER_NOTIFICATION_EMAIL` | Only for emails. Without it, no order emails are sent and the password reset link is printed in the backend terminal. New-order alerts go to `ORDER_NOTIFICATION_EMAIL` (defaults to `SMTP_USER`) |
 | `backend/.env` | `CLOUDINARY_*` | Only for cloud images. Without it, uploads are saved in `backend/uploads` |
 | `frontend/.env` | `REACT_APP_API_URL` | Yes. The backend address, ending in `/api` |
 | `frontend/.env` | `REACT_APP_FIREBASE_*` | Only for Google sign-in. The button is hidden until these are set |

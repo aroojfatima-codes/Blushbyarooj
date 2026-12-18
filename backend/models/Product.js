@@ -180,4 +180,10 @@ productSchema.index({
   benefits: 'text'
 });
 
+// Indexes for the shop's sort orders and category pages
+productSchema.index({ createdAt: -1 });
+productSchema.index({ price: 1 });
+productSchema.index({ rating: -1, numReviews: -1 });
+productSchema.index({ category: 1, rating: -1 });
+
 module.exports = mongoose.model('Product', productSchema);
