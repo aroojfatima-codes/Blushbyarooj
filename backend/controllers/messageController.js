@@ -1,12 +1,15 @@
 const asyncHandler = require('express-async-handler');
 const Message = require('../models/Message');
 const httpError = require('../utils/httpError');
+const emailContactMessage = require('../utils/contactEmail');
 
 // @route POST /api/messages
 const createMessage = asyncHandler(async (req, res) => {
   const { name, email, topic, orderNumber, message } = req.body;
-  await Message.create({ name, email, topic, orderNumber, message });
+  const saved = await Message.create({ name, email, topic, orderNumber, message });
   res.status(201).json({ success: true, message: 'Message sent' });
+  // Sent in the background: a slow mail server must never stop the form from working
+  emailContactMessage(saved);
 });
 
 // @route GET /api/messages (admin)

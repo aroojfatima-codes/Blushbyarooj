@@ -21,7 +21,7 @@ transport?.verify().then(
   (error) => console.error(`Email is not working: ${error.message}. Check the SMTP settings in backend/.env`)
 );
 
-const sendEmail = ({ to, subject, text, html }) =>
-  transport.sendMail({ from: EMAIL_FROM || SMTP_USER, to, subject, text, html });
+const sendEmail = ({ to, subject, text, html, replyTo }) =>
+  transport.sendMail({ from: EMAIL_FROM || SMTP_USER, to, subject, text, html, ...(replyTo ? { replyTo } : {}) });
 
 module.exports = { sendEmail, emailIsConfigured };
