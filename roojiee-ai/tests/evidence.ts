@@ -6,8 +6,8 @@ import path from 'node:path';
 
 process.env.NODE_ENV = 'test';
 (async () => {
-  const { start } = await import('./helpers/harness');
-  const { DEMO, ORDERS } = await import('../src/db/seed');
+  const { start } = await import('./helpers/harness.js');
+  const { DEMO, ORDERS } = await import('../src/db/seed.js');
   const h = await start();
   const guest = await h.guest();
   const A = h.as('ayesha');
