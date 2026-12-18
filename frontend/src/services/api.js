@@ -1,35 +1,34 @@
 import axios from 'axios';
+import { API_URL } from '../utils/constants';
+import { readStore } from '../utils/helpers';
 
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
-console.log('API URL being used:', API_URL);
-const api = axios.create({
-  baseURL: API_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
+const api = axios.create({ baseURL: API_URL, timeout: 20000 });
+
+api.interceptors.request.use((config) => {
+  const token = readStore('user', null)?.token;
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
 });
 
-// Request interceptor to add token
-api.interceptors.request.use(
-  (config) => {
-    const user = JSON.parse(localStorage.getItem('user'));
-    if (user?.token) {
-      config.headers.Authorization = `Bearer ${user.token}`;
-    }
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
-
-// Response interceptor for error handling
+// Every failed request leaves here with `error.message` ready to show a shopper
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
-      localStorage.removeItem('user');
-      window.location.href = '/signin';
+    const { response, config } = error;
+
+    if (!response) {
+      error.message = navigator.onLine
+        ? 'The store is not responding. Wait a moment, then try again.'
+        : 'You are offline. Check your connection, then try again.';
+    } else {
+      error.message = response.data?.message || 'Something went wrong. Please try again.';
+      error.field = response.data?.field;
+      error.status = response.status;
+      // Only a signed-in request can have an expired session. A wrong password must
+      // not reload the page, or the shopper never sees what went wrong.
+      if (response.status === 401 && config.headers?.Authorization) {
+        window.dispatchEvent(new Event('session-expired'));
+      }
     }
     return Promise.reject(error);
   }

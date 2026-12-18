@@ -1,464 +1,249 @@
-
-
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { FiChevronLeft, FiChevronRight, FiSliders, FiX } from 'react-icons/fi';
+import { useAuth } from '../context/AuthContext';
 import { productService } from '../services/productService';
-import ProductCard from '../components/UI/ProductCard';
-import LoadingSpinner from '../components/UI/LoadingSpinner';
-import { 
-  FiSearch, 
-  FiFilter, 
-  FiX, 
-  FiChevronDown,
-  FiStar,
-  FiDollarSign
-} from 'react-icons/fi';
+import { useAsync } from '../hooks/useAsync';
+import { usePageTitle } from '../hooks/usePageTitle';
+import { formatPrice, plural } from '../utils/helpers';
+import { SKIN_TYPES, SORTS } from '../utils/constants';
+import { STEPS } from '../utils/routine';
+import Button from '../components/UI/Button';
+import { Drawer } from '../components/UI/Dialog';
+import { LoadError } from '../components/UI/Alert';
+import { EmptyState } from '../components/UI/Bits';
+import { ProductGrid } from '../components/UI/ProductCard';
+
+const PRICES = [
+  ['', '1000', 'Under Rs 1,000'],
+  ['1000', '2000', 'Rs 1,000 to 2,000'],
+  ['2000', '3000', 'Rs 2,000 to 3,000'],
+  ['3000', '', 'Over Rs 3,000'],
+];
+const FLAGS = { inStock: 'In stock', onSale: 'On offer', isNewArrival: 'New in', isBestSeller: 'Best sellers' };
+const LISTS = ['category', 'brand', 'skinType'];
+const list = (value) => (value ? value.split(',') : []);
+
+// The address bar holds every filter. Back undoes the last one, and a link shares the exact view.
+const useFilters = () => {
+  const [params, setParams] = useSearchParams();
+  const get = (key) => params.get(key) || '';
+
+  const change = (changes) => {
+    const next = new URLSearchParams(params);
+    if (!('page' in changes)) next.delete('page');
+    Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
+    setParams(next, { preventScrollReset: true });
+  };
+  const toggle = (key, value) => {
+    const now = list(get(key));
+    change({ [key]: (now.includes(value) ? now.filter((v) => v !== value) : [...now, value]).join(',') });
+  };
+
+  const step = STEPS.find((s) => s.key === get('step'));
+  const { minPrice, maxPrice } = { minPrice: get('minPrice'), maxPrice: get('maxPrice') };
+  const chips = [
+    get('keyword') && { key: 'keyword', label: `“${get('keyword')}”`, remove: () => change({ keyword: '' }) },
+    step && { key: 'step', label: `Step ${step.number}: ${step.label}`, remove: () => change({ step: '' }) },
+    ...LISTS.flatMap((key) => list(get(key)).map((v) => ({ key: key + v, label: key === 'skinType' ? `${v} skin` : v, remove: () => toggle(key, v) }))),
+    (minPrice || maxPrice) && {
+      key: 'price',
+      label: !minPrice ? `Under ${formatPrice(maxPrice)}` : !maxPrice ? `Over ${formatPrice(minPrice)}` : `${formatPrice(minPrice)} to ${formatPrice(maxPrice)}`,
+      remove: () => change({ minPrice: '', maxPrice: '' }),
+    },
+    get('minRating') && { key: 'rating', label: `${get('minRating')} stars and up`, remove: () => change({ minRating: '' }) },
+    ...Object.entries(FLAGS).map(([key, label]) => get(key) && { key, label, remove: () => change({ [key]: '' }) }),
+  ].filter(Boolean);
+
+  const query = { sort: get('sort') || 'popular', pageNumber: get('page') || 1 };
+  ['keyword', ...LISTS, 'minPrice', 'maxPrice', 'minRating', ...Object.keys(FLAGS)].forEach((k) => get(k) && (query[k] = get(k)));
+  if (step) query.subCategory = step.subs.join(',');
+
+  return { get, change, toggle, chips, step, query, clear: () => setParams(get('sort') ? { sort: get('sort') } : {}) };
+};
+
+const Group = ({ title, children }) => (
+  <fieldset className="border-b border-line py-5 first:pt-0 last:border-0">
+    <legend className="float-left mb-2 w-full font-semibold">{title}</legend>
+    <div className="clear-both">{children}</div>
+  </fieldset>
+);
+
+const Check = ({ type = 'checkbox', children, count, ...props }) => (
+  <label className="flex min-h-[40px] cursor-pointer items-center gap-3 rounded-lg hover:text-rose">
+    <input type={type} className={type === 'radio' ? 'radio' : 'check'} {...props} />
+    <span className="flex-1">{children}</span>
+    {count !== undefined && <span className="text-sm text-muted">{count}</span>}
+  </label>
+);
+
+const Filters = ({ filters, facets }) => {
+  const { get, change, toggle, step } = filters;
+  const id = React.useId();
+  return (
+    <div>
+      <Group title="Routine step">
+        <div className="space-y-1">
+          {STEPS.map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              aria-pressed={step?.key === s.key}
+              onClick={() => change({ step: step?.key === s.key ? '' : s.key })}
+              className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-2 text-left hover:bg-subtle ${step?.key === s.key ? 'bg-rose-soft font-semibold' : ''}`}
+            >
+              <span className={`grid h-7 w-7 place-items-center rounded-lg text-sm font-semibold ${s.block}`}>{s.number}</span>
+              <span className="flex-1">{s.label}</span>
+              {step?.key === s.key && <FiX aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+      </Group>
+      <Group title="Availability and offers">
+        {Object.entries(FLAGS).map(([key, label]) => (
+          <Check key={key} checked={get(key) === 'true'} onChange={(e) => change({ [key]: e.target.checked && 'true' })}>{label}</Check>
+        ))}
+      </Group>
+      <Group title="Skin type">
+        {SKIN_TYPES.map(({ value, feels }) => (
+          <Check key={value} checked={list(get('skinType')).includes(value)} onChange={() => toggle('skinType', value)}>
+            <span className="block py-1 leading-tight">{value}<span className="block text-sm text-muted">{feels}</span></span>
+          </Check>
+        ))}
+      </Group>
+      <Group title="Price">
+        <Check type="radio" name={`${id}-price`} checked={!get('minPrice') && !get('maxPrice')} onChange={() => change({ minPrice: '', maxPrice: '' })}>Any price</Check>
+        {PRICES.map(([min, max, label]) => (
+          <Check key={label} type="radio" name={`${id}-price`} checked={get('minPrice') === min && get('maxPrice') === max} onChange={() => change({ minPrice: min, maxPrice: max })}>{label}</Check>
+        ))}
+      </Group>
+      <Group title="Rating">
+        {[['', 'Any rating'], ['4', '4 stars and up'], ['3', '3 stars and up']].map(([value, label]) => (
+          <Check key={label} type="radio" name={`${id}-rating`} checked={get('minRating') === value} onChange={() => change({ minRating: value })}>{label}</Check>
+        ))}
+      </Group>
+      {[['category', 'Category', facets?.categories], ['brand', 'Brand', facets?.brands]].map(([key, title, options]) =>
+        options?.length ? (
+          <Group key={key} title={title}>
+            {options.map(({ _id, count }) => <Check key={_id} count={count} checked={list(get(key)).includes(_id)} onChange={() => toggle(key, _id)}>{_id}</Check>)}
+          </Group>
+        ) : null
+      )}
+    </div>
+  );
+};
+
+const Pagination = ({ page, pages, onChange }) => {
+  if (pages <= 1) return null;
+  return (
+    <nav aria-label="Pages of products" className="mt-12 flex items-center justify-center gap-1.5">
+      <Button variant="secondary" size="sm" icon={FiChevronLeft} disabled={page <= 1} onClick={() => onChange(page - 1)}><span className="sr-only sm:not-sr-only">Previous</span></Button>
+      {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+        <button key={n} type="button" onClick={() => onChange(n)} aria-label={`Page ${n}`} aria-current={n === page ? 'page' : undefined} className={`h-11 min-w-[2.75rem] rounded-xl font-semibold ${n === page ? 'bg-ink text-page' : 'hover:bg-subtle'}`}>{n}</button>
+      ))}
+      <Button variant="secondary" size="sm" disabled={page >= pages} onClick={() => onChange(page + 1)}><span className="sr-only sm:not-sr-only">Next</span><FiChevronRight className="h-5 w-5" aria-hidden="true" /></Button>
+    </nav>
+  );
+};
 
 const Products = () => {
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState({
-    keyword: '',
-    category: '',
-    subCategory: '',
-    brand: '',
-    skinType: '',
-    minPrice: '',
-    maxPrice: '',
-    minRating: '',
-    sort: 'newest',
-    isFeatured: false,
-    isBestSeller: false,
-    isNewArrival: false
-  });
-  const [availableFilters, setAvailableFilters] = useState({
-    brands: [],
-    priceRange: { min: 0, max: 1000 },
-    categories: []
-  });
-  const [showFilters, setShowFilters] = useState(false);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalProducts, setTotalProducts] = useState(0);
-  
-  const navigate = useNavigate();
-  const location = useLocation();
+  const filters = useFilters();
+  const { get, change, chips, step, query, clear } = filters;
+  const { isAdmin } = useAuth();
+  const [open, setOpen] = useState(false);
+  const key = JSON.stringify(query);
+  const { data, error, loading, reload } = useAsync(() => productService.getProducts(query), [key]);
+  const facets = useAsync(
+    () => Promise.all([productService.getCategories(), productService.getBrands()]).then(([c, b]) => ({ categories: c.data, brands: b.data })),
+    []
+  );
 
-  // Parse URL params on mount
+  const oneCategory = list(get('category')).length === 1 && get('category');
+  const title = get('keyword') ? `Results for “${get('keyword')}”` : step ? `Step ${step.number}: ${step.label}` : oneCategory || (get('onSale') ? 'Offers' : 'All products');
+  usePageTitle(title);
+
+  const page = Number(get('page')) || 1;
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const newFilters = { ...filters };
-    
-    for (let [key, value] of params.entries()) {
-      if (key === 'category' || key === 'subCategory' || key === 'brand' || 
-          key === 'skinType' || key === 'sort' || key === 'keyword') {
-        newFilters[key] = value;
-      }
-      if (key === 'minPrice' || key === 'maxPrice' || key === 'minRating') {
-        newFilters[key] = value;
-      }
-    }
-    
-    setFilters(newFilters);
-    fetchCategories();
-  }, []);
+    // Braces matter: new Chrome returns a promise here, and React would treat it as a cleanup
+    window.scrollTo(0, 0);
+  }, [page]);
 
-  // Fetch products when filters or page change
-  useEffect(() => {
-    fetchProducts();
-    updateURL();
-  }, [filters, page]);
-
-  const fetchProducts = async () => {
-    try {
-      setLoading(true);
-      
-      // Build params object
-      const params = {
-        pageNumber: page,
-        ...filters
-      };
-      
-      // Remove empty filters
-      Object.keys(params).forEach(key => {
-        if (params[key] === '' || params[key] === false) {
-          delete params[key];
-        }
-      });
-      
-      const response = await productService.getProducts(params);
-      setProducts(response.data);
-      setTotalPages(response.pages);
-      setTotalProducts(response.total);
-      
-      if (response.filters) {
-        setAvailableFilters({
-          brands: response.filters.brands || [],
-          priceRange: response.filters.priceRange || { min: 0, max: 1000 },
-          categories: response.filters.categories || []
-        });
-      }
-    } catch (error) {
-      console.error('Error fetching products:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchCategories = async () => {
-    try {
-      const response = await productService.getCategories();
-      setAvailableFilters(prev => ({
-        ...prev,
-        categories: response.data || []
-      }));
-    } catch (error) {
-      console.error('Error fetching categories:', error);
-    }
-  };
-
-  const updateURL = () => {
-    const params = new URLSearchParams();
-    
-    Object.keys(filters).forEach(key => {
-      if (filters[key] && filters[key] !== '' && filters[key] !== false) {
-        params.append(key, filters[key]);
-      }
-    });
-    
-    navigate({ search: params.toString() }, { replace: true });
-  };
-
-  const handleFilterChange = (key, value) => {
-    setFilters(prev => ({ ...prev, [key]: value }));
-    setPage(1); // Reset to first page on filter change
-  };
-
-  const clearFilters = () => {
-    setFilters({
-      keyword: '',
-      category: '',
-      subCategory: '',
-      brand: '',
-      skinType: '',
-      minPrice: '',
-      maxPrice: '',
-      minRating: '',
-      sort: 'newest',
-      isFeatured: false,
-      isBestSeller: false,
-      isNewArrival: false
-    });
-    setPage(1);
-  };
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    handleFilterChange('keyword', e.target.search.value);
-  };
-
-  const skinTypes = ['All', 'Normal', 'Dry', 'Oily', 'Combination', 'Sensitive'];
-  const sortOptions = [
-    { value: 'newest', label: 'Newest First' },
-    { value: 'price-asc', label: 'Price: Low to High' },
-    { value: 'price-desc', label: 'Price: High to Low' },
-    { value: 'rating-desc', label: 'Top Rated' },
-    { value: 'popular', label: 'Most Popular' }
-  ];
+  const total = data?.total ?? 0;
+  const busy = loading && data;
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
-      <div className="container mx-auto px-4">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-800 mb-2">Skincare Products</h1>
-          <p className="text-gray-600">
-            Discover our collection of premium skincare products
-            {totalProducts > 0 && ` (${totalProducts} products)`}
-          </p>
-        </div>
+    <div className="wrap pt-6 lg:pt-10">
+      <h1 className="title">{title}</h1>
+      <p className="mt-1 text-muted">{step ? `${step.does}. ${step.when}.` : 'Skincare, hair and body care, delivered across Pakistan.'}</p>
 
-        {/* Search Bar */}
-        <form onSubmit={handleSearch} className="mb-6">
-          <div className="relative max-w-2xl">
-            <input
-              type="text"
-              name="search"
-              defaultValue={filters.keyword}
-              placeholder="Search products by name, brand, or ingredients..."
-              className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-            <FiSearch className="absolute left-4 top-3.5 text-gray-400 text-xl" />
-            <button
-              type="submit"
-              className="absolute right-2 top-2 bg-blue-600 text-white px-4 py-1.5 rounded-lg hover:bg-blue-700"
-            >
-              Search
-            </button>
-          </div>
-        </form>
+      <div className="mt-6 lg:grid lg:grid-cols-[16.5rem_1fr] lg:gap-10">
+        <aside aria-label="Filters" className="hidden lg:block">
+          <Filters filters={filters} facets={facets.data} />
+        </aside>
 
-        {/* Mobile Filter Toggle */}
-        <button
-          onClick={() => setShowFilters(!showFilters)}
-          className="lg:hidden w-full mb-4 bg-white p-3 rounded-lg shadow flex items-center justify-center space-x-2"
-        >
-          <FiFilter />
-          <span>{showFilters ? 'Hide Filters' : 'Show Filters'}</span>
-        </button>
-
-        <div className="flex flex-col lg:flex-row gap-8">
-          {/* Filters Sidebar */}
-          <div className={`lg:w-1/4 ${showFilters ? 'block' : 'hidden lg:block'}`}>
-            <div className="bg-white rounded-lg shadow-lg p-6 sticky top-4">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-semibold">Filters</h2>
-                <button
-                  onClick={clearFilters}
-                  className="text-sm text-blue-600 hover:text-blue-800"
-                >
-                  Clear All
-                </button>
-              </div>
-
-              {/* Categories */}
-              <div className="mb-6">
-                <h3 className="font-medium mb-2">Category</h3>
-                <select
-                  value={filters.category}
-                  onChange={(e) => handleFilterChange('category', e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">All Categories</option>
-                  {availableFilters.categories.map(cat => (
-                    <option key={cat._id} value={cat._id}>
-                      {cat._id} ({cat.count})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Sub Category */}
-              <div className="mb-6">
-                <h3 className="font-medium mb-2">Product Type</h3>
-                <select
-                  value={filters.subCategory}
-                  onChange={(e) => handleFilterChange('subCategory', e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">All Types</option>
-                  <option value="Moisturizers">Moisturizers</option>
-                  <option value="Cleansers">Cleansers</option>
-                  <option value="Serums">Serums</option>
-                  <option value="Toners">Toners</option>
-                  <option value="Face Masks">Face Masks</option>
-                  <option value="Sunscreen">Sunscreen</option>
-                  <option value="Anti-Aging">Anti-Aging</option>
-                </select>
-              </div>
-
-              {/* Brand */}
-              <div className="mb-6">
-                <h3 className="font-medium mb-2">Brand</h3>
-                <select
-                  value={filters.brand}
-                  onChange={(e) => handleFilterChange('brand', e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">All Brands</option>
-                  {availableFilters.brands.map(brand => (
-                    <option key={brand} value={brand}>{brand}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Skin Type */}
-              <div className="mb-6">
-                <h3 className="font-medium mb-2">Skin Type</h3>
-                <select
-                  value={filters.skinType}
-                  onChange={(e) => handleFilterChange('skinType', e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">All Skin Types</option>
-                  {skinTypes.map(type => (
-                    <option key={type} value={type}>{type}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Price Range */}
-              <div className="mb-6">
-                <h3 className="font-medium mb-2 flex items-center">
-                  <FiDollarSign className="mr-1" /> Price Range
-                </h3>
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="number"
-                    placeholder="Min"
-                    value={filters.minPrice}
-                    onChange={(e) => handleFilterChange('minPrice', e.target.value)}
-                    className="w-1/2 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    min={availableFilters.priceRange.min}
-                  />
-                  <span>-</span>
-                  <input
-                    type="number"
-                    placeholder="Max"
-                    value={filters.maxPrice}
-                    onChange={(e) => handleFilterChange('maxPrice', e.target.value)}
-                    className="w-1/2 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    max={availableFilters.priceRange.max}
-                  />
-                </div>
-              </div>
-
-              {/* Minimum Rating */}
-              <div className="mb-6">
-                <h3 className="font-medium mb-2 flex items-center">
-                  <FiStar className="mr-1" /> Minimum Rating
-                </h3>
-                <select
-                  value={filters.minRating}
-                  onChange={(e) => handleFilterChange('minRating', e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Any Rating</option>
-                  <option value="4">4+ Stars</option>
-                  <option value="3">3+ Stars</option>
-                  <option value="2">2+ Stars</option>
-                </select>
-              </div>
-
-              {/* Special Filters */}
-              <div className="mb-6">
-                <h3 className="font-medium mb-2">Collections</h3>
-                <div className="space-y-2">
-                  <label className="flex items-center space-x-2">
-                    <input
-                      type="checkbox"
-                      checked={filters.isFeatured}
-                      onChange={(e) => handleFilterChange('isFeatured', e.target.checked)}
-                      className="rounded text-blue-600 focus:ring-blue-500"
-                    />
-                    <span>Featured Products</span>
-                  </label>
-                  <label className="flex items-center space-x-2">
-                    <input
-                      type="checkbox"
-                      checked={filters.isBestSeller}
-                      onChange={(e) => handleFilterChange('isBestSeller', e.target.checked)}
-                      className="rounded text-blue-600 focus:ring-blue-500"
-                    />
-                    <span>Best Sellers</span>
-                  </label>
-                  <label className="flex items-center space-x-2">
-                    <input
-                      type="checkbox"
-                      checked={filters.isNewArrival}
-                      onChange={(e) => handleFilterChange('isNewArrival', e.target.checked)}
-                      className="rounded text-blue-600 focus:ring-blue-500"
-                    />
-                    <span>New Arrivals</span>
-                  </label>
-                </div>
-              </div>
-            </div>
+        <div className="min-w-0">
+          <div className="sticky top-16 z-20 -mx-4 flex items-center gap-3 border-b border-line bg-page px-4 py-2.5 sm:mx-0 sm:px-0 lg:static lg:border-0 lg:pb-3 lg:pt-0">
+            <Button variant="secondary" size="sm" icon={FiSliders} onClick={() => setOpen(true)} className="min-h-[44px] lg:hidden">
+              Filters{chips.length > 0 && ` (${chips.length})`}
+            </Button>
+            <p role="status" className="hidden text-muted sm:block">{loading && !data ? 'Loading products' : busy ? 'Updating' : error ? '' : `${plural(total, 'product')}`}</p>
+            <label className="ml-auto flex min-w-0 items-center gap-2">
+              <span className="hidden shrink-0 text-muted sm:inline">Sort by</span>
+              <select aria-label="Sort by" className="select !min-h-[44px] !py-2" value={get('sort') || 'popular'} onChange={(e) => change({ sort: e.target.value === 'popular' ? '' : e.target.value })}>
+                {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            </label>
           </div>
 
-          {/* Products Grid */}
-          <div className="lg:w-3/4">
-            {/* Sort and Results Count */}
-            <div className="bg-white rounded-lg shadow p-4 mb-6 flex flex-col sm:flex-row justify-between items-center">
-              <p className="text-gray-600 mb-2 sm:mb-0">
-                Showing {products.length} of {totalProducts} products
-              </p>
-              <div className="flex items-center space-x-2">
-                <span className="text-gray-600">Sort by:</span>
-                <select
-                  value={filters.sort}
-                  onChange={(e) => handleFilterChange('sort', e.target.value)}
-                  className="border border-gray-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  {sortOptions.map(option => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+          {chips.length > 0 && (
+            <ul aria-label="Active filters" className="flex flex-wrap items-center gap-2 py-3">
+              {chips.map((chip) => (
+                <li key={chip.key}>
+                  <button type="button" onClick={chip.remove} aria-label={`Remove filter ${chip.label}`} className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-rose-soft px-3 text-sm font-medium hover:bg-line">
+                    {chip.label} <FiX aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+              <li><button type="button" onClick={clear} className="link min-h-[40px] px-2 text-sm">Clear all</button></li>
+            </ul>
+          )}
 
-            {/* Products */}
-            {loading ? (
-              <div className="flex justify-center py-12">
-                <LoadingSpinner size="lg" />
-              </div>
-            ) : products.length === 0 ? (
-              <div className="bg-white rounded-lg shadow p-12 text-center">
-                <p className="text-gray-500 text-lg mb-4">No products found.</p>
-                <button
-                  onClick={clearFilters}
-                  className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700"
-                >
-                  Clear Filters
-                </button>
-              </div>
+          <p className="pb-1 pt-3 text-sm text-muted sm:hidden">{!loading && !error && plural(total, 'product')}</p>
+
+          <div className={`pt-3 transition-opacity ${busy ? 'opacity-50' : ''}`} aria-busy={loading}>
+            {error ? (
+              <LoadError error={error} onRetry={reload} title="Products did not load" />
+            ) : !loading && !total && !chips.length ? (
+              // No filters are on, so the shop itself is empty
+              <EmptyState image="/images/products/generic.svg" title="No products in the shop yet" action="Check again" onAction={reload} secondary={isAdmin && <Button variant="secondary" to="/admin?tab=products">Add a product</Button>}>
+                {process.env.NODE_ENV === 'development' ? 'The database is empty. Run “npm run seed” in the project folder to load the demo products, then check again.' : 'We are stocking the shelves. Please come back soon.'}
+              </EmptyState>
+            ) : !loading && !total ? (
+              <EmptyState image="/images/products/generic.svg" title="Nothing matches all of that" action="Clear all filters" onAction={clear} secondary={<Button variant="secondary" to="/routine">Use the routine finder</Button>}>
+                {get('keyword') ? 'Check the spelling, or search for an ingredient such as “niacinamide”. You can also remove a filter above.' : 'Remove one of the filters above to see more products.'}
+              </EmptyState>
             ) : (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {products.map((product) => (
-                    <ProductCard key={product._id} product={product} />
-                  ))}
-                </div>
-
-                {/* Pagination */}
-                {totalPages > 1 && (
-                  <div className="flex justify-center mt-8 space-x-2">
-                    <button
-                      onClick={() => setPage(page - 1)}
-                      disabled={page === 1}
-                      className={`px-4 py-2 rounded-lg ${
-                        page === 1
-                          ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                          : 'bg-blue-600 text-white hover:bg-blue-700'
-                      }`}
-                    >
-                      Previous
-                    </button>
-                    
-                    {[...Array(totalPages)].map((_, i) => (
-                      <button
-                        key={i + 1}
-                        onClick={() => setPage(i + 1)}
-                        className={`px-4 py-2 rounded-lg ${
-                          page === i + 1
-                            ? 'bg-blue-600 text-white'
-                            : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                        }`}
-                      >
-                        {i + 1}
-                      </button>
-                    ))}
-                    
-                    <button
-                      onClick={() => setPage(page + 1)}
-                      disabled={page === totalPages}
-                      className={`px-4 py-2 rounded-lg ${
-                        page === totalPages
-                          ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                          : 'bg-blue-600 text-white hover:bg-blue-700'
-                      }`}
-                    >
-                      Next
-                    </button>
-                  </div>
-                )}
-              </>
+              <ProductGrid products={data?.data || []} loading={!data} count={9} headingLevel="h2" className="grid-cols-2 md:grid-cols-3" />
             )}
           </div>
+          {!error && <Pagination page={page} pages={data?.pages || 0} onChange={(n) => change({ page: n > 1 ? String(n) : '' })} />}
         </div>
       </div>
+
+      <Drawer
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Filters"
+        side="left"
+        footer={
+          <>
+            <Button variant="secondary" onClick={clear} disabled={!chips.length}>Clear</Button>
+            <Button className="flex-1" onClick={() => setOpen(false)} loading={loading}>Show {plural(total, 'product')}</Button>
+          </>
+        }
+      >
+        <Filters filters={filters} facets={facets.data} />
+      </Drawer>
     </div>
   );
 };

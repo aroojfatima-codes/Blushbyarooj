@@ -1,205 +1,179 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { FiCheck, FiCreditCard, FiLock, FiTruck } from 'react-icons/fi';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { orderService } from '../services/orderService';
-import toast from 'react-hot-toast';
+import { useForm } from '../hooks/useForm';
+import { usePageTitle } from '../hooks/usePageTitle';
+import { cardCharge, formatCharge, formatPrice, readStore, writeStore } from '../utils/helpers';
+import { STORE } from '../utils/constants';
+import { leaving } from '../utils/leaving';
+import { address as rules, normalisePhone, validate } from '../utils/validators';
+import Button from '../components/UI/Button';
+import Alert from '../components/UI/Alert';
+import ProductImage, { tintOf } from '../components/UI/ProductImage';
+import AddressFields from '../components/Cart/AddressFields';
+import { Totals } from '../components/Cart/CartSummary';
+
+const FIELDS = Object.keys(rules);
+const pick = (from = {}) => Object.fromEntries(FIELDS.map((k) => [k, from[k] || '']));
+
+const Progress = ({ stage }) => (
+  <ol className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium sm:gap-x-4" aria-label="Checkout progress">
+    {['Cart', 'Delivery', 'Check'].map((label, i) => {
+      const done = i < stage;
+      return (
+        <li key={label} aria-current={i === stage ? 'step' : undefined} className={`flex items-center gap-2 ${i > stage ? 'text-muted' : ''} ${i < 2 ? 'after:ml-1 after:h-px after:w-3 after:bg-field xs:after:w-6 sm:after:ml-3 sm:after:w-10' : ''}`}>
+          <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${done ? 'bg-pista text-pista-ink' : i === stage ? 'bg-ink text-page' : 'border border-field'}`}>{done ? <FiCheck aria-label="Done" /> : i + 1}</span>
+          {label}
+        </li>
+      );
+    })}
+  </ol>
+);
+
+const Items = ({ items }) => (
+  <ul className="space-y-3">
+    {items.map((i) => (
+      <li key={i._id} className="flex items-center gap-3">
+        <span className={`h-16 w-14 shrink-0 overflow-hidden rounded-lg ${tintOf(i.category)}`}><ProductImage src={i.image} className="h-full w-full" /></span>
+        <span className="min-w-0 flex-1 leading-snug"><span className="block">{i.title}</span><span className="text-sm text-muted">Quantity {i.quantity}</span></span>
+        <span className="shrink-0 font-medium tabular-nums">{formatPrice(i.price * i.quantity)}</span>
+      </li>
+    ))}
+  </ul>
+);
+
+// Two large choices with the facts that decide between them
+const PaymentChoice = ({ value, onChange, options }) => (
+  <fieldset className="panel p-5">
+    <legend className="float-left mb-3 w-full font-display text-xl font-bold">How do you want to pay?</legend>
+    <div className="clear-both grid gap-3 sm:grid-cols-2">
+      {options.map(({ id, title, detail, Icon }) => (
+        <label key={id} className={`flex cursor-pointer gap-3 rounded-2xl border p-4 focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-rose ${value === id ? 'border-rose bg-rose-soft' : 'border-field hover:border-ink'}`}>
+          <input type="radio" name="payment" className="radio mt-0.5 !ring-0" checked={value === id} onChange={() => onChange(id)} />
+          <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2 font-semibold">{title}<Icon className="h-5 w-5 shrink-0" aria-hidden="true" /></span><span className="mt-1 block text-sm text-muted">{detail}</span></span>
+        </label>
+      ))}
+    </div>
+  </fieldset>
+);
 
 const Checkout = () => {
-  const { user } = useAuth();
-  const { cartItems, getCartTotal, clearCart } = useCart();
+  const { user, updateProfile } = useAuth();
+  const { cartItems, itemCount, subtotal, deliveryFee, total, clearCart, card } = useCart();
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
-  const [shippingAddress, setShippingAddress] = useState({
-    street: '',
-    city: '',
-    state: '',
-    zipCode: '',
-    country: 'Pakistan'
+  const placed = useRef(false);
+  const heading = useRef(null);
+  const draftKey = `checkout-${user._id}`;
+
+  // Start from an unfinished draft, then the saved address, then what we know about the person
+  const [initial] = useState(() => {
+    const saved = pick(user.address);
+    return readStore(draftKey, null, window.sessionStorage) || { ...saved, fullName: saved.fullName || user.name, phone: saved.phone || user.phone || '' };
+  });
+  const [stage, setStage] = useState(() => (user.address?.street && !Object.keys(validate(initial, rules)).length ? 2 : 1));
+  const [remember, setRemember] = useState(true);
+  const { values, setValues, field, submit, formRef } = useForm(initial, rules);
+  const [method, setMethod] = useState('COD');
+  const payment = card.enabled ? method : 'COD';
+  const charge = card.enabled ? formatCharge(cardCharge(cartItems, deliveryFee, card), card.currency) : '';
+  const order = useForm({}, {});
+  usePageTitle(stage === 1 ? 'Checkout: delivery' : 'Checkout: check and order');
+
+  useEffect(() => writeStore(draftKey, values, window.sessionStorage), [draftKey, values]);
+
+  const moveTo = (next) => {
+    setStage(next);
+    window.scrollTo(0, 0);
+    requestAnimationFrame(() => heading.current?.focus());
+  };
+
+  if (!cartItems.length && !placed.current) return <Navigate to="/cart" replace />;
+
+  const toReview = submit(async (address) => {
+    setValues({ ...address, phone: normalisePhone(address.phone), street: address.street.trim(), city: address.city.trim() });
+    moveTo(2);
   });
 
-  React.useEffect(() => {
-    if (!user) {
-      navigate('/signin');
-    }
-    if (cartItems.length === 0) {
-      navigate('/cart');
-    }
-  }, [user, cartItems, navigate]);
-
-  const handleChange = (e) => {
-    setShippingAddress({
-      ...shippingAddress,
-      [e.target.name]: e.target.value
+  const placeOrder = order.submit(async () => {
+    const shippingAddress = { ...values, country: 'Pakistan' };
+    const { data, checkoutUrl } = await orderService.createOrder({
+      orderItems: cartItems.map((i) => ({ product: i._id, qty: i.quantity })),
+      shippingAddress,
+      paymentMethod: payment,
     });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    
-    setLoading(true);
-    try {
-      const orderData = {
-        orderItems: cartItems.map(item => ({
-          name: item.title,
-          qty: item.quantity,
-          image: item.image,
-          price: item.price,
-          product: item._id
-        })),
-        shippingAddress,
-        paymentMethod: 'COD',
-        taxPrice: 0,
-        shippingPrice: 0
-      };
-      
-      const response = await orderService.createOrder(orderData);
-      if (response.success) {
-        toast.success('Order placed successfully!');
-        clearCart();
-        navigate('/orders');
-      }
-    } catch (error) {
-      toast.error('Failed to place order');
-    } finally {
-      setLoading(false);
-    }
-  };
+    placed.current = true;
+    if (remember) await updateProfile({ address: shippingAddress, ...(!user.phone && { phone: values.phone }) }).catch(() => {});
+    sessionStorage.removeItem(draftKey);
+    // Put the order page behind Stripe's page, so the browser's Back button lands somewhere useful
+    leaving.orderId = checkoutUrl ? data._id : null;
+    navigate(`/order/${data._id}`, { replace: true, state: checkoutUrl ? undefined : { placed: true } });
+    clearCart({ silent: true });
+    if (checkoutUrl) window.location.assign(checkoutUrl);
+  });
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
-      <div className="container mx-auto px-4">
-        <h1 className="text-3xl font-bold mb-8">Checkout</h1>
-        
-        <div className="grid md:grid-cols-2 gap-8">
-          {/* Shipping Form */}
-          <div>
-            <div className="bg-white rounded-lg shadow-lg p-6">
-              <h2 className="text-xl font-semibold mb-4">Shipping Address</h2>
-              
-              <form onSubmit={handleSubmit}>
-                <div className="mb-4">
-                  <label className="block text-gray-700 mb-2">Street Address</label>
-                  <input
-                    type="text"
-                    name="street"
-                    value={shippingAddress.street}
-                    onChange={handleChange}
-                    className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  />
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                  <div>
-                    <label className="block text-gray-700 mb-2">City</label>
-                    <input
-                      type="text"
-                      name="city"
-                      value={shippingAddress.city}
-                      onChange={handleChange}
-                      className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                    />
-                  </div>
-                  
-                  <div>
-                    <label className="block text-gray-700 mb-2">State</label>
-                    <input
-                      type="text"
-                      name="state"
-                      value={shippingAddress.state}
-                      onChange={handleChange}
-                      className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                    />
-                  </div>
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                  <div>
-                    <label className="block text-gray-700 mb-2">ZIP Code</label>
-                    <input
-                      type="text"
-                      name="zipCode"
-                      value={shippingAddress.zipCode}
-                      onChange={handleChange}
-                      className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                    />
-                  </div>
-                  
-                  <div>
-                    <label className="block text-gray-700 mb-2">Country</label>
-                    <input
-                      type="text"
-                      name="country"
-                      value={shippingAddress.country}
-                      onChange={handleChange}
-                      className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                    />
-                  </div>
-                </div>
-                
-                <div className="border-t pt-4 mt-6">
-                  <h3 className="text-lg font-semibold mb-2">Payment Method</h3>
-                  <div className="bg-gray-100 p-4 rounded-lg">
-                    <p className="font-medium">Cash on Delivery</p>
-                    <p className="text-sm text-gray-600">
-                      Pay with cash when your order arrives
-                    </p>
-                  </div>
-                </div>
-              </form>
+    <div className="wrap max-w-6xl pt-6 lg:pt-10">
+      <h1 ref={heading} tabIndex={-1} className="title">{stage === 1 ? 'Where should we deliver?' : 'Check and place your order'}</h1>
+      <Progress stage={stage} />
+
+      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_23rem] lg:gap-14">
+        {stage === 1 ? (
+          <form ref={formRef} onSubmit={toReview} noValidate>
+            <AddressFields field={field} />
+            <label className="mt-5 flex min-h-[44px] cursor-pointer items-center gap-3">
+              <input type="checkbox" className="check" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Save this address for next time
+            </label>
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+              <Button variant="quiet" to="/cart">Back to cart</Button>
+              <Button type="submit" size="lg">Continue to check order</Button>
             </div>
-          </div>
-          
-          {/* Order Summary */}
-          <div>
-            <div className="bg-white rounded-lg shadow-lg p-6 sticky top-4">
-              <h2 className="text-xl font-semibold mb-4">Order Summary</h2>
-              
-              <div className="space-y-4 mb-6 max-h-96 overflow-y-auto">
-                {cartItems.map((item) => (
-                  <div key={item._id} className="flex justify-between items-center">
-                    <div className="flex items-center space-x-2">
-                      <img
-                        src={item.image}
-                        alt={item.title}
-                        className="w-12 h-12 object-cover rounded"
-                      />
-                      <div>
-                        <p className="font-medium text-sm">{item.title}</p>
-                        <p className="text-sm text-gray-600">Qty: {item.quantity}</p>
-                      </div>
-                    </div>
-                    <span className="font-semibold">
-                      ${(item.price * item.quantity).toFixed(2)}
-                    </span>
-                  </div>
-                ))}
+          </form>
+        ) : (
+          <div className="space-y-6">
+            <section className="panel p-5">
+              <div className="flex items-start justify-between gap-4">
+                <h2 className="font-display text-xl font-bold">Deliver to</h2>
+                <button type="button" className="link -my-2 min-h-[44px] px-2" onClick={() => moveTo(1)}>Change<span className="sr-only"> delivery address</span></button>
               </div>
-              
-              <div className="border-t pt-4">
-                <div className="flex justify-between text-lg font-bold mb-4">
-                  <span>Total</span>
-                  <span className="text-blue-600">${getCartTotal().toFixed(2)}</span>
-                </div>
-                
-                <button
-                  onClick={handleSubmit}
-                  disabled={loading}
-                  className={`w-full bg-green-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-green-700 transition-colors ${
-                    loading ? 'opacity-50 cursor-not-allowed' : ''
-                  }`}
-                >
-                  {loading ? 'Placing Order...' : 'Place Order (Cash on Delivery)'}
-                </button>
-              </div>
-            </div>
+              <address className="mt-1 not-italic">{values.fullName}, {values.phone}<br />{values.street}<br />{values.city} {values.zipCode}, {values.state}</address>
+              <p className="mt-2 text-muted">Arrives in {STORE.deliveryTime}.</p>
+            </section>
+            {card.enabled ? (
+              <PaymentChoice
+                value={payment}
+                onChange={setMethod}
+                options={[
+                  { id: 'COD', title: 'Cash on delivery', detail: `Have ${formatPrice(total)} ready when the courier arrives.`, Icon: FiTruck },
+                  { id: 'Card', title: 'Card', detail: card.currency === 'pkr' ? `Pay ${charge} now on Stripe's secure page.` : `Pay ${charge} now on Stripe's secure page. That is ${formatPrice(total)} at Rs ${card.pkrPerUnit} to the dollar.`, Icon: FiCreditCard },
+                ]}
+              />
+            ) : (
+              <section className="panel p-5">
+                <h2 className="font-display text-xl font-bold">Pay with cash on delivery</h2>
+                <p className="mt-1">Have {formatPrice(total)} ready when the courier arrives. You pay nothing now.</p>
+              </section>
+            )}
+            <section className="panel p-5">
+              <div className="mb-3 flex items-start justify-between gap-4"><h2 className="font-display text-xl font-bold">Your items</h2><Link className="link -my-2 inline-flex min-h-[44px] items-center px-2" to="/cart">Change<span className="sr-only"> items</span></Link></div>
+              <Items items={cartItems} />
+            </section>
+            {order.formError && (
+              <Alert title="Your order was not placed" action={<Button size="sm" variant="secondary" to="/cart">Review cart</Button>}>{order.formError.replace(/\.$/, '')}. Nothing has been charged, and your cart is unchanged.</Alert>
+            )}
+            <Button full size="lg" loading={order.saving} loadingText={payment === 'Card' ? 'Opening secure payment' : 'Placing your order'} onClick={placeOrder}>
+              {payment === 'Card' ? `Continue to pay ${charge}` : `Place order, ${formatPrice(total)}`}
+            </Button>
+            <p className="flex items-center justify-center gap-2 text-center text-sm text-muted"><FiLock className="shrink-0" aria-hidden="true" /> {payment === 'Card' ? 'Stripe handles your card. We never see the number.' : 'You can cancel until it ships.'}</p>
           </div>
-        </div>
+        )}
+
+        <aside className="panel p-5 lg:sticky lg:top-24" aria-label="Order summary">
+          {stage === 1 && <div className="mb-5 hidden lg:block"><Items items={cartItems} /></div>}
+          <Totals count={itemCount} subtotal={subtotal} deliveryFee={deliveryFee} total={total} />
+        </aside>
       </div>
     </div>
   );

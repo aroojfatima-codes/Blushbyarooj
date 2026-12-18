@@ -1,0 +1,92 @@
+// Emails a customer gets about an order. They go out in the background: a slow or
+// broken mail server must never stop an order from being placed.
+const User = require('../models/User');
+const { sendEmail, emailIsConfigured } = require('./sendEmail');
+
+const rupees = (amount) => `Rs ${Math.round(amount).toLocaleString('en-PK')}`;
+const charge = ({ amount, currency }) => (currency === 'pkr' ? rupees(amount / 100) : `US$${(amount / 100).toFixed(2)}`);
+const escapeHtml = (text) =>
+  String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const site = () => (process.env.CLIENT_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/+$/, '');
+
+const CONTENT = {
+  confirmed: (o) => ({
+    subject: 'We have your order',
+    title: 'Thank you. We have your order',
+    message: o.isPaid
+      ? `We received your card payment of ${charge(o.card)}. Your order should arrive in 3 to 5 working days.`
+      : `It should arrive in 3 to 5 working days. Please have ${rupees(o.totalPrice)} in cash ready for the courier.`,
+  }),
+  Shipped: (o) => ({
+    subject: 'Your order is on its way',
+    title: 'Your order is on its way',
+    message: `The courier will call ${o.shippingAddress.phone || 'you'} before arriving.${o.isPaid ? '' : ` Please have ${rupees(o.totalPrice)} in cash ready.`}`,
+  }),
+  Delivered: () => ({
+    subject: 'Your order was delivered',
+    title: 'Your order was delivered',
+    message: 'We hope you love it. If anything is wrong, reply to this email within 7 days.',
+  }),
+  Cancelled: (o) => ({
+    subject: 'Your order was cancelled',
+    title: 'Your order was cancelled',
+    message: o.card?.refundedAt
+      ? `We refunded ${charge(o.card)} to your card. Banks usually show it in 5 to 10 days.`
+      : 'You have nothing to pay.',
+  }),
+};
+
+// Tables and inline styles, because that is what email apps understand
+const layout = ({ title, message, body = '', button }) => `<!DOCTYPE html>
+<html lang="en"><body style="margin:0;padding:0;background:#fbf3f6;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fbf3f6;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;font-family:Arial,Helvetica,sans-serif;color:#2a1020;font-size:16px;line-height:1.5;">
+<tr><td style="background:#b81d5b;border-radius:16px 16px 0 0;padding:20px 28px;font-family:Georgia,serif;font-size:22px;font-weight:bold;color:#ffffff;">Blush by Arooj</td></tr>
+<tr><td style="padding:28px;">
+<h1 style="margin:0 0 12px;font-family:Georgia,serif;font-size:26px;line-height:1.25;">${escapeHtml(title)}</h1>
+<p style="margin:0 0 20px;">${escapeHtml(message)}</p>
+${body}
+<a href="${escapeHtml(button.url)}" style="display:inline-block;background:#b81d5b;color:#ffffff;text-decoration:none;font-weight:bold;padding:14px 24px;border-radius:12px;">${escapeHtml(button.label)}</a>
+</td></tr>
+<tr><td style="border-top:1px solid #eadbe3;padding:16px 28px;font-size:14px;color:#684c5b;">Questions? Reply to this email and we will help.</td></tr>
+</table></td></tr></table></body></html>`;
+
+const row = (label, value, bold) =>
+  `<tr><td style="padding:6px 0;${bold ? 'font-weight:bold;' : ''}">${escapeHtml(label)}</td><td align="right" style="padding:6px 0 6px 12px;white-space:nowrap;${bold ? 'font-weight:bold;' : ''}">${escapeHtml(value)}</td></tr>`;
+
+const build = (order, kind, name) => {
+  const { subject, title, message } = CONTENT[kind](order);
+  const number = String(order._id).slice(-8).toUpperCase();
+  const url = `${site()}/order/${order._id}`;
+  const a = order.shippingAddress;
+  const items = order.orderItems.map((i) => [`${i.qty} x ${i.name}`, rupees(i.price * i.qty)]);
+  const delivery = order.shippingPrice ? rupees(order.shippingPrice) : 'Free';
+  const address = [a.fullName, a.street, `${a.city} ${a.zipCode}, ${a.state}`].filter(Boolean);
+  const hello = `Hello ${name}. ${message}`;
+
+  return {
+    subject: `${subject} (${number})`,
+    text: [title, '', hello, '', `Order ${number}`, ...items.map(([l, v]) => `${l}: ${v}`), `Delivery: ${delivery}`, `Total: ${rupees(order.totalPrice)}`, '', 'Deliver to:', ...address, '', `View your order: ${url}`].join('\n'),
+    html: layout({
+      title,
+      message: hello,
+      button: { url, label: 'View your order' },
+      body: `<p style="margin:0 0 4px;font-weight:bold;">Order ${number}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eadbe3;border-bottom:1px solid #eadbe3;margin-bottom:20px;">${items.map(([l, v]) => row(l, v)).join('')}${row('Delivery', delivery)}${row('Total', rupees(order.totalPrice), true)}</table>
+<p style="margin:0 0 24px;"><strong>Deliver to</strong><br>${address.map(escapeHtml).join('<br>')}</p>`,
+    }),
+  };
+};
+
+// kind: 'confirmed', 'Shipped', 'Delivered' or 'Cancelled'. Other updates send nothing.
+const emailCustomer = async (order, kind) => {
+  if (!emailIsConfigured || !CONTENT[kind]) return;
+  try {
+    const user = await User.findById(order.user?._id || order.user);
+    if (user) await sendEmail({ to: user.email, ...build(order, kind, user.name.split(' ')[0]) });
+  } catch (error) {
+    console.error(`Email "${kind}" for order ${order._id} was not sent: ${error.message}`);
+  }
+};
+
+module.exports = { emailCustomer, layout };

@@ -1,213 +1,102 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { FiChevronRight, FiGrid, FiLogOut, FiPackage } from 'react-icons/fi';
 import { useAuth } from '../context/AuthContext';
-import toast from 'react-hot-toast';
-import { FiUser, FiMail, FiPhone, FiMapPin } from 'react-icons/fi';
+import { authService } from '../services/authService';
+import { useForm } from '../hooks/useForm';
+import { usePageTitle } from '../hooks/usePageTitle';
+import { notify } from '../utils/notify';
+import { address as addressRules, email, normalisePhone, optionalPhone, password, required } from '../utils/validators';
+import Alert from '../components/UI/Alert';
+import Button from '../components/UI/Button';
+import { PasswordField, TextField } from '../components/UI/Field';
+import AddressFields from '../components/Cart/AddressFields';
+
+// Each section saves on its own. The button wakes up only when there is something to save.
+const Section = ({ title, children, form, onSubmit, dirty, saveLabel }) => (
+  <section className="panel p-5 sm:p-6">
+    <h2 className="mb-5 font-display text-2xl font-bold">{title}</h2>
+    <form ref={form.formRef} onSubmit={onSubmit} noValidate>
+      {form.formError && <Alert className="mb-5" title="Not saved">{form.formError}</Alert>}
+      {children}
+      <div className="mt-6 flex flex-wrap items-center gap-4">
+        <Button type="submit" disabled={!dirty && !form.saving} loading={form.saving} loadingText="Saving">{saveLabel}</Button>
+        {dirty && !form.saving && <p className="text-sm text-muted">You have unsaved changes.</p>}
+      </div>
+    </form>
+  </section>
+);
+
+const changed = (a, b) => Object.keys(a).some((k) => (a[k] || '') !== (b[k] || ''));
+const pick = (from = {}) => Object.fromEntries(Object.keys(addressRules).map((k) => [k, from[k] || '']));
 
 const Profile = () => {
-  const { user, updateProfile } = useAuth();
-  const [loading, setLoading] = useState(false);
-  const [profile, setProfile] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    address: {
-      street: '',
-      city: '',
-      state: '',
-      zipCode: '',
-      country: ''
-    }
-  });
+  usePageTitle('My details');
+  const { user, updateProfile, logout, isAdmin } = useAuth();
+  const navigate = useNavigate();
+
+  const [savedDetails, setSavedDetails] = useState({ name: user.name, email: user.email, phone: user.phone || '' });
+  const [savedAddress, setSavedAddress] = useState(pick(user.address));
+  const details = useForm(savedDetails, { name: required('your name'), email, phone: optionalPhone });
+  const address = useForm(savedAddress, addressRules);
+  const pass = useForm({ currentPassword: '', newPassword: '' }, { currentPassword: (v) => (v || user.usesGoogle ? '' : 'Enter your current password'), newPassword: password });
+
+  const dirty = { details: changed(details.values, savedDetails), address: changed(address.values, savedAddress), pass: Boolean(pass.values.currentPassword || pass.values.newPassword) };
+  const unsaved = Object.values(dirty).some(Boolean);
 
   useEffect(() => {
-    if (user) {
-      setProfile({
-        name: user.name || '',
-        email: user.email || '',
-        phone: user.phone || '',
-        address: user.address || {
-          street: '',
-          city: '',
-          state: '',
-          zipCode: '',
-          country: ''
-        }
-      });
-    }
-  }, [user]);
+    if (!unsaved) return undefined;
+    const warn = (e) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    if (name.startsWith('address.')) {
-      const addressField = name.split('.')[1];
-      setProfile(prev => ({
-        ...prev,
-        address: {
-          ...prev.address,
-          [addressField]: value
-        }
-      }));
-    } else {
-      setProfile(prev => ({
-        ...prev,
-        [name]: value
-      }));
-    }
-  };
+  const saveDetails = details.submit(async (v) => {
+    const next = { ...v, phone: v.phone ? normalisePhone(v.phone) : '' };
+    await updateProfile(next);
+    details.setValues(next);
+    setSavedDetails(next);
+    notify('Details saved');
+  });
+  const saveAddress = address.submit(async (v) => {
+    const next = { ...v, phone: normalisePhone(v.phone) };
+    await updateProfile({ address: { ...next, country: 'Pakistan' } });
+    address.setValues(next);
+    setSavedAddress(next);
+    notify('Address saved. Checkout will fill it in for you.');
+  });
+  const savePassword = pass.submit(async (v) => {
+    await authService.changePassword(v);
+    pass.setValues({ currentPassword: '', newPassword: '' });
+    notify('Password changed');
+  });
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    
-    const success = await updateProfile(profile);
-    if (success) {
-      toast.success('Profile updated successfully');
-    }
-    
-    setLoading(false);
-  };
-
+  const row = 'flex min-h-[56px] w-full items-center gap-3 rounded-xl px-3 text-left font-medium hover:bg-subtle';
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
-      <div className="container mx-auto px-4 max-w-3xl">
-        <h1 className="text-3xl font-bold mb-8">My Profile</h1>
-        
-        <div className="bg-white rounded-lg shadow-lg p-8">
-          <form onSubmit={handleSubmit}>
-            <div className="mb-6">
-              <h2 className="text-xl font-semibold mb-4">Personal Information</h2>
-              
-              <div className="grid md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-gray-700 mb-2">Full Name</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <FiUser className="text-gray-400" />
-                    </div>
-                    <input
-                      type="text"
-                      name="name"
-                      value={profile.name}
-                      onChange={handleChange}
-                      className="w-full pl-10 border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                    />
-                  </div>
-                </div>
-                
-                <div>
-                  <label className="block text-gray-700 mb-2">Email</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <FiMail className="text-gray-400" />
-                    </div>
-                    <input
-                      type="email"
-                      name="email"
-                      value={profile.email}
-                      onChange={handleChange}
-                      className="w-full pl-10 border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                    />
-                  </div>
-                </div>
-                
-                <div>
-                  <label className="block text-gray-700 mb-2">Phone Number</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <FiPhone className="text-gray-400" />
-                    </div>
-                    <input
-                      type="tel"
-                      name="phone"
-                      value={profile.phone}
-                      onChange={handleChange}
-                      className="w-full pl-10 border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                </div>
-              </div>
+    <div className="wrap max-w-5xl pt-6 lg:pt-10">
+      <h1 className="title">My details</h1>
+      <p className="mt-1 text-muted">Signed in as {user.email}</p>
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[15rem_1fr] lg:gap-10">
+        <nav aria-label="Account" className="panel p-2 lg:sticky lg:top-24">
+          <Link to="/orders" className={row}><FiPackage aria-hidden="true" /> My orders <FiChevronRight className="ml-auto text-muted" aria-hidden="true" /></Link>
+          {isAdmin && <Link to="/admin" className={row}><FiGrid aria-hidden="true" /> Manage store <FiChevronRight className="ml-auto text-muted" aria-hidden="true" /></Link>}
+          <button type="button" className={row} onClick={() => { logout(); navigate('/'); }}><FiLogOut aria-hidden="true" /> Sign out</button>
+        </nav>
+        <div className="space-y-6">
+          <Section title="About you" form={details} onSubmit={saveDetails} dirty={dirty.details} saveLabel="Save details">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <TextField label="Full name" autoComplete="name" maxLength={50} {...details.field('name')} />
+              <TextField label="Mobile number" optional type="tel" inputMode="tel" autoComplete="tel" placeholder="0300 1234567" {...details.field('phone')} />
+              <TextField className="sm:col-span-2" label="Email" hint="You sign in with this" type="email" autoComplete="email" {...details.field('email')} />
             </div>
-            
-            <div className="mb-6">
-              <h2 className="text-xl font-semibold mb-4">Address</h2>
-              
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-gray-700 mb-2">Street Address</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <FiMapPin className="text-gray-400" />
-                    </div>
-                    <input
-                      type="text"
-                      name="address.street"
-                      value={profile.address.street}
-                      onChange={handleChange}
-                      className="w-full pl-10 border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                </div>
-                
-                <div className="grid md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-gray-700 mb-2">City</label>
-                    <input
-                      type="text"
-                      name="address.city"
-                      value={profile.address.city}
-                      onChange={handleChange}
-                      className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                  
-                  <div>
-                    <label className="block text-gray-700 mb-2">State</label>
-                    <input
-                      type="text"
-                      name="address.state"
-                      value={profile.address.state}
-                      onChange={handleChange}
-                      className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                </div>
-                
-                <div className="grid md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-gray-700 mb-2">ZIP Code</label>
-                    <input
-                      type="text"
-                      name="address.zipCode"
-                      value={profile.address.zipCode}
-                      onChange={handleChange}
-                      className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                  
-                  <div>
-                    <label className="block text-gray-700 mb-2">Country</label>
-                    <input
-                      type="text"
-                      name="address.country"
-                      value={profile.address.country}
-                      onChange={handleChange}
-                      className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                </div>
-              </div>
+          </Section>
+          <Section title="Delivery address" form={address} onSubmit={saveAddress} dirty={dirty.address} saveLabel="Save address"><AddressFields field={address.field} /></Section>
+          <Section title="Password" form={pass} onSubmit={savePassword} dirty={dirty.pass} saveLabel="Change password">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <PasswordField label="Current password" hint={user.usesGoogle ? 'Leave empty if you have only used Google to sign in' : undefined} autoComplete="current-password" {...pass.field('currentPassword')} />
+              <PasswordField label="New password" autoComplete="new-password" {...pass.field('newPassword')} />
             </div>
-            
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors disabled:opacity-50"
-            >
-              {loading ? 'Updating...' : 'Update Profile'}
-            </button>
-          </form>
+          </Section>
         </div>
       </div>
     </div>

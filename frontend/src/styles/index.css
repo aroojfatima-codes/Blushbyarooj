@@ -1,134 +1,158 @@
+@import '@fontsource/el-messiri/latin-600.css';
+@import '@fontsource/el-messiri/latin-700.css';
+@import '@fontsource-variable/readex-pro';
 @import 'tailwindcss/base';
 @import 'tailwindcss/components';
 @import 'tailwindcss/utilities';
 
 @layer base {
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
-  
-  body {
-    @apply bg-gray-50 text-gray-900 antialiased;
-    font-family: 'Inter', sans-serif;
+  :root {
+    --page: 255 255 255;
+    --surface: 255 255 255;
+    --subtle: 251 243 246;
+    --line: 234 219 227;
+    --field: 148 117 133;
+    --ink: 42 16 32;
+    --muted: 104 76 91;
+    --rose: 184 29 91;
+    --rose-strong: 148 20 71;
+    --rose-soft: 252 229 237;
+    --on-rose: 255 255 255;
+    --pista: 233 239 220;
+    --pista-ink: 55 82 32;
+    --danger: 176 32 24;
+    --danger-soft: 253 235 232;
+    --warn: 133 77 4;
+    --warn-soft: 254 243 217;
+    --star: 201 120 8;
+    color-scheme: light;
   }
-  
+
+  .dark {
+    --page: 23 11 18;
+    --surface: 34 18 27;
+    --subtle: 42 23 34;
+    --line: 70 43 58;
+    --field: 150 112 132;
+    --ink: 249 236 242;
+    --muted: 205 176 190;
+    --rose: 244 128 164;
+    --rose-strong: 250 160 188;
+    --rose-soft: 74 24 46;
+    --on-rose: 42 8 24;
+    --pista: 43 51 33;
+    --pista-ink: 200 220 170;
+    --danger: 255 150 138;
+    --danger-soft: 74 24 22;
+    --warn: 250 200 110;
+    --warn-soft: 66 44 12;
+    --star: 245 180 70;
+    color-scheme: dark;
+  }
+
   html {
-    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 6rem;
   }
-  
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+
+  body {
+    @apply bg-page font-sans text-base text-ink antialiased;
+    min-width: 320px;
   }
-  
-  ::-webkit-scrollbar-track {
-    @apply bg-gray-100 rounded;
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
-  
-  ::-webkit-scrollbar-thumb {
-    @apply bg-gray-400 rounded hover:bg-gray-500;
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* One focus style everywhere. The ring follows the theme, so it is always visible */
+  :focus-visible {
+    outline: 3px solid rgb(var(--rose));
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  main:focus,
+  h1:focus {
+    outline: none;
+  }
+
+  ::selection {
+    @apply bg-rose text-rose-on;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0s !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer components {
-  .btn-primary {
-    @apply bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold 
-           hover:bg-blue-700 transition-all duration-200 
-           transform hover:scale-105 focus:outline-none 
-           focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50;
+  .wrap {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
   }
-  
-  .btn-secondary {
-    @apply bg-gray-200 text-gray-800 px-6 py-3 rounded-lg font-semibold 
-           hover:bg-gray-300 transition-all duration-200;
-  }
-  
-  .btn-danger {
-    @apply bg-red-600 text-white px-6 py-3 rounded-lg font-semibold 
-           hover:bg-red-700 transition-colors;
-  }
-  
-  .card {
-    @apply bg-white rounded-lg shadow-md overflow-hidden 
-           hover:shadow-xl transition-shadow duration-300;
-  }
-  
-  .form-input {
-    @apply w-full border border-gray-300 rounded-lg px-4 py-3 
-           focus:outline-none focus:ring-2 focus:ring-blue-500 
-           focus:border-transparent transition-all duration-200;
-  }
-  
-  .form-label {
-    @apply block text-gray-700 font-medium mb-2;
-  }
-  
-  .badge {
-    @apply inline-flex items-center px-3 py-1 rounded-full text-sm font-medium;
-  }
-  
-  .badge-primary {
-    @apply bg-blue-100 text-blue-800;
-  }
-  
-  .badge-success {
-    @apply bg-green-100 text-green-800;
-  }
-  
-  .badge-warning {
-    @apply bg-yellow-100 text-yellow-800;
-  }
-  
-  .badge-danger {
-    @apply bg-red-100 text-red-800;
-  }
-}
 
-@layer utilities {
-  .line-clamp-1 {
-    display: -webkit-box;
-    -webkit-line-clamp: 1;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+  .title {
+    @apply font-display text-3xl font-bold leading-tight sm:text-4xl;
   }
-  
-  .line-clamp-2 {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  
-  .line-clamp-3 {
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  
-  .fade-in {
-    animation: fadeIn 0.5s ease-in-out;
-  }
-  
-  .slide-up {
-    animation: slideUp 0.3s ease-out;
-  }
-}
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
+  .heading {
+    @apply font-display text-2xl font-bold leading-tight sm:text-3xl;
   }
-  to {
-    opacity: 1;
-  }
-}
 
-@keyframes slideUp {
-  from {
-    transform: translateY(20px);
-    opacity: 0;
+  .panel {
+    @apply rounded-2xl border border-line bg-surface;
   }
-  to {
-    transform: translateY(0);
-    opacity: 1;
+
+  .link {
+    @apply font-medium text-rose underline decoration-1 underline-offset-4 hover:text-rose-strong hover:decoration-2;
+  }
+
+  .control {
+    @apply block min-h-[48px] w-full rounded-xl border border-field bg-surface px-3.5 py-2.5 text-base text-ink placeholder:text-muted
+      hover:border-ink focus:border-rose focus:outline-none focus:ring-2 focus:ring-rose/30
+      disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted;
+  }
+
+  .control[aria-invalid='true'] {
+    @apply border-danger ring-1 ring-danger;
+  }
+
+  .select {
+    @apply control form-select pr-10;
+  }
+
+  .check {
+    @apply form-checkbox h-5 w-5 shrink-0 rounded border-field bg-surface text-rose focus:ring-2 focus:ring-rose/40 focus:ring-offset-0;
+  }
+
+  .radio {
+    @apply form-radio h-5 w-5 shrink-0 border-field bg-surface text-rose focus:ring-2 focus:ring-rose/40 focus:ring-offset-0;
+  }
+
+  .skeleton {
+    @apply animate-pulse rounded-lg bg-line/70;
+  }
+
+  /* Sideways rows that scroll on touch without pushing the page wider */
+  .scroll-row {
+    @apply -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0;
+    scrollbar-width: none;
+  }
+
+  .scroll-row::-webkit-scrollbar {
+    display: none;
   }
 }

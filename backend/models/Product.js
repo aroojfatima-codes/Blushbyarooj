@@ -50,8 +50,7 @@ const productSchema = new mongoose.Schema({
   },
   image: {
     type: String,
-    required: [true, 'Please add product image URL'],
-    default: 'https://via.placeholder.com/300'
+    required: [true, 'Please add a product image']
   },
   imageGallery: [{
     type: String
@@ -168,30 +167,7 @@ const productSchema = new mongoose.Schema({
     default: Date.now
   }
 }, {
-  timestamps: true,
-  toJSON: { virtuals: true },
-  toObject: { virtuals: true }
-});
-
-// Virtual for discounted price
-productSchema.virtual('discountedPrice').get(function() {
-  if (this.discountPercentage > 0) {
-    return this.price * (1 - this.discountPercentage / 100);
-  }
-  return this.price;
-});
-
-// Virtual for formatted price
-productSchema.virtual('formattedPrice').get(function() {
-  return `$${this.price.toFixed(2)}`;
-});
-
-// Virtual for formatted discounted price
-productSchema.virtual('formattedDiscountedPrice').get(function() {
-  if (this.discountPercentage > 0) {
-    return `$${(this.price * (1 - this.discountPercentage / 100)).toFixed(2)}`;
-  }
-  return `$${this.price.toFixed(2)}`;
+  timestamps: true
 });
 
 // Index for search functionality

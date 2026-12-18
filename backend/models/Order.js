@@ -34,6 +34,8 @@ const orderSchema = new mongoose.Schema({
     }
   ],
   shippingAddress: {
+    fullName: String,
+    phone: String,
     street: {
       type: String,
       required: true
@@ -67,6 +69,15 @@ const orderSchema = new mongoose.Schema({
     status: String,
     update_time: String,
     email_address: String
+  },
+  // Only for card orders. Card numbers never reach this server, Stripe keeps them
+  card: {
+    sessionId: String,
+    paymentIntentId: String,
+    amount: Number, // in the smallest unit, such as cents
+    currency: String,
+    expiresAt: Date,
+    refundedAt: Date
   },
   taxPrice: {
     type: Number,
@@ -108,11 +119,28 @@ const orderSchema = new mongoose.Schema({
     enum: ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'],
     default: 'Pending'
   },
+  statusHistory: [
+    {
+      _id: false,
+      status: String,
+      at: { type: Date, default: Date.now }
+    }
+  ],
   trackingNumber: {
     type: String
   }
 }, {
-  timestamps: true
+  timestamps: true,
+  // Stripe's ids are for the server. Browsers only need the amount and the dates
+  toJSON: {
+    transform: (doc, json) => {
+      if (json.card) {
+        delete json.card.sessionId;
+        delete json.card.paymentIntentId;
+      }
+      return json;
+    }
+  }
 });
 
 // Calculate total price before saving
@@ -123,5 +151,7 @@ orderSchema.pre('save', function(next) {
   ) + this.taxPrice + this.shippingPrice;
   next();
 });
+
+orderSchema.index({ 'card.sessionId': 1 }, { sparse: true });
 
 module.exports = mongoose.model('Order', orderSchema);

@@ -1,444 +1,167 @@
- const Product = require('../models/Product');
+const asyncHandler = require('express-async-handler');
+const Product = require('../models/Product');
+const httpError = require('../utils/httpError');
 
-// @desc    Fetch all products with filters
-// @route   GET /api/products
-// @access  Public
-const getProducts = async (req, res) => {
-  try {
-    const pageSize = 12;
-    const page = Number(req.query.pageNumber) || 1;
+const SORTS = {
+  newest: { createdAt: -1, _id: 1 },
+  'price-asc': { price: 1, _id: 1 },
+  'price-desc': { price: -1, _id: 1 },
+  'rating-desc': { rating: -1, numReviews: -1, _id: 1 },
+  popular: { isBestSeller: -1, numReviews: -1, _id: 1 },
+};
 
-    // Build filter query
-    const query = {};
+const SEARCH_FIELDS = ['title', 'brand', 'category', 'subCategory', 'ingredients', 'benefits'];
+const CARD_FIELDS = '-reviews -howToUse';
 
-    // Search by keyword
-    if (req.query.keyword) {
-      query.$text = { $search: req.query.keyword };
-    }
+const list = (value) => String(value).split(',').map((v) => v.trim()).filter(Boolean);
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-    // Filter by category
-    if (req.query.category) {
-      query.category = req.query.category;
-    }
+const buildQuery = (q) => {
+  const query = {};
 
-    // Filter by subCategory
-    if (req.query.subCategory) {
-      query.subCategory = req.query.subCategory;
-    }
+  // Every word must match somewhere, and half-typed words count ("moist" finds moisturiser)
+  if (q.keyword) {
+    const words = String(q.keyword).slice(0, 80).split(/\s+/).filter(Boolean);
+    query.$and = words.map((word) => {
+      // Accept both spellings of moisturise/moisturize
+      const regex = new RegExp(escapeRegex(word).replace(/[sz](?=e|i|a)/gi, '[sz]'), 'i');
+      return { $or: SEARCH_FIELDS.map((field) => ({ [field]: regex })) };
+    });
+  }
+  if (q.category) query.category = { $in: list(q.category) };
+  if (q.subCategory) query.subCategory = { $in: list(q.subCategory) };
+  if (q.brand) query.brand = { $in: list(q.brand) };
+  // Products made for "All" skin types suit every skin type
+  if (q.skinType) query.skinType = { $in: [...list(q.skinType), 'All'] };
+  if (q.ids) query._id = { $in: list(q.ids).filter((id) => /^[a-f\d]{24}$/i.test(id)) };
 
-    // Filter by brand
-    if (req.query.brand) {
-      query.brand = req.query.brand;
-    }
+  const min = Number(q.minPrice);
+  const max = Number(q.maxPrice);
+  if (q.minPrice && !Number.isNaN(min)) query.price = { ...query.price, $gte: min };
+  if (q.maxPrice && !Number.isNaN(max)) query.price = { ...query.price, $lte: max };
+  if (Number(q.minRating)) query.rating = { $gte: Number(q.minRating) };
 
-    // Filter by skin type
-    if (req.query.skinType) {
-      query.skinType = req.query.skinType;
-    }
+  if (q.inStock === 'true') query.countInStock = { $gt: 0 };
+  if (q.onSale === 'true') query.originalPrice = { $gt: 0 };
+  for (const flag of ['isFeatured', 'isBestSeller', 'isNewArrival']) {
+    if (q[flag] === 'true') query[flag] = true;
+  }
+  return query;
+};
 
-    // Filter by price range
-    if (req.query.minPrice || req.query.maxPrice) {
-      query.price = {};
-      if (req.query.minPrice) query.price.$gte = Number(req.query.minPrice);
-      if (req.query.maxPrice) query.price.$lte = Number(req.query.maxPrice);
-    }
+// @route GET /api/products
+const getProducts = asyncHandler(async (req, res) => {
+  const pageSize = Math.min(Math.max(Number(req.query.limit) || 12, 1), 100);
+  const page = Math.max(Number(req.query.pageNumber) || 1, 1);
+  const query = buildQuery(req.query);
 
-    // Filter by rating
-    if (req.query.minRating) {
-      query.rating = { $gte: Number(req.query.minRating) };
-    }
+  const [total, products] = await Promise.all([
+    Product.countDocuments(query),
+    Product.find(query)
+      .select(CARD_FIELDS)
+      .sort(SORTS[req.query.sort] || SORTS.newest)
+      .skip(pageSize * (page - 1))
+      .limit(pageSize),
+  ]);
 
-    // Special filters
-    if (req.query.isFeatured === 'true') {
-      query.isFeatured = true;
-    }
-    if (req.query.isBestSeller === 'true') {
-      query.isBestSeller = true;
-    }
-    if (req.query.isNewArrival === 'true') {
-      query.isNewArrival = true;
-    }
+  res.json({ success: true, data: products, page, pages: Math.ceil(total / pageSize), total });
+});
 
-    // Build sort options
-    let sortOption = {};
-    if (req.query.sort) {
-      switch (req.query.sort) {
-        case 'price-asc':
-          sortOption = { price: 1 };
-          break;
-        case 'price-desc':
-          sortOption = { price: -1 };
-          break;
-        case 'rating-desc':
-          sortOption = { rating: -1 };
-          break;
-        case 'newest':
-          sortOption = { createdAt: -1 };
-          break;
-        case 'popular':
-          sortOption = { numReviews: -1 };
-          break;
-        default:
-          sortOption = { createdAt: -1 };
-      }
-    } else {
-      sortOption = { createdAt: -1 };
-    }
+// @route GET /api/products/:id
+const getProductById = asyncHandler(async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  if (!product) throw httpError(404, 'We could not find that product');
 
-    const count = await Product.countDocuments(query);
-    const products = await Product.find(query)
-      .sort(sortOption)
-      .limit(pageSize)
-      .skip(pageSize * (page - 1));
+  const relatedProducts = await Product.find({ category: product.category, _id: { $ne: product._id } })
+    .select(CARD_FIELDS)
+    .sort(SORTS.popular)
+    .limit(4);
 
-    // Get unique brands for filter
-    const brands = await Product.distinct('brand', query);
-    
-    // Get price range
-    const priceStats = await Product.aggregate([
-      { $match: query },
-      {
-        $group: {
-          _id: null,
-          minPrice: { $min: '$price' },
-          maxPrice: { $max: '$price' }
-        }
-      }
+  res.json({ success: true, data: { ...product.toObject(), relatedProducts } });
+});
+
+const collection = (filter, sort) =>
+  asyncHandler(async (req, res) => {
+    const products = await Product.find(filter).select(CARD_FIELDS).sort(sort).limit(8);
+    res.json({ success: true, data: products });
+  });
+
+const getFeaturedProducts = collection({ isFeatured: true }, SORTS['rating-desc']);
+const getBestsellerProducts = collection({ isBestSeller: true }, SORTS['rating-desc']);
+const getNewArrivals = collection({ isNewArrival: true }, SORTS.newest);
+
+// @route GET /api/products/category/:category
+const getProductsByCategory = asyncHandler(async (req, res) => {
+  const products = await Product.find({ category: req.params.category })
+    .select(CARD_FIELDS)
+    .sort(SORTS['rating-desc'])
+    .limit(Math.min(Number(req.query.limit) || 10, 50));
+  res.json({ success: true, data: products });
+});
+
+// Ratings only ever come from reviews, so admins cannot set them by hand
+const editable = ({ reviews, rating, numReviews, _id, createdAt, ...fields }) => {
+  // The type is optional. An empty choice clears it.
+  if ('subCategory' in fields && !fields.subCategory) fields.subCategory = undefined;
+  return fields;
+};
+
+// @route POST /api/products (admin)
+const createProduct = asyncHandler(async (req, res) => {
+  const product = await Product.create(editable(req.body));
+  res.status(201).json({ success: true, data: product });
+});
+
+// @route PUT /api/products/:id (admin)
+const updateProduct = asyncHandler(async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  if (!product) throw httpError(404, 'We could not find that product');
+
+  product.set(editable(req.body));
+  await product.save();
+  res.json({ success: true, data: product });
+});
+
+// @route DELETE /api/products/:id (admin)
+const deleteProduct = asyncHandler(async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  if (!product) throw httpError(404, 'We could not find that product');
+
+  await product.deleteOne();
+  res.json({ success: true, message: 'Product deleted' });
+});
+
+// @route POST /api/products/:id/reviews
+const createProductReview = asyncHandler(async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  if (!product) throw httpError(404, 'We could not find that product');
+
+  const rating = Number(req.body.rating);
+  const comment = String(req.body.comment ?? '').trim();
+  if (!(rating >= 1 && rating <= 5)) throw httpError(400, 'Choose a rating from 1 to 5 stars', { field: 'rating' });
+  if (!comment) throw httpError(400, 'Write a few words about the product', { field: 'comment' });
+  if (product.reviews.some((r) => r.user.equals(req.user._id))) {
+    throw httpError(409, 'You have already reviewed this product');
+  }
+
+  product.reviews.push({ user: req.user._id, name: req.user.name, rating, comment });
+  product.numReviews = product.reviews.length;
+  product.rating = product.reviews.reduce((sum, r) => sum + r.rating, 0) / product.numReviews;
+  await product.save();
+  res.status(201).json({ success: true, message: 'Review posted' });
+});
+
+const groupBy = (field) =>
+  asyncHandler(async (req, res) => {
+    const data = await Product.aggregate([
+      { $group: { _id: `$${field}`, count: { $sum: 1 }, image: { $first: '$image' } } },
+      { $sort: { _id: 1 } },
     ]);
+    res.json({ success: true, data });
+  });
 
-    res.json({
-      success: true,
-      data: products,
-      page,
-      pages: Math.ceil(count / pageSize),
-      total: count,
-      filters: {
-        brands,
-        priceRange: priceStats.length > 0 ? {
-          min: priceStats[0].minPrice,
-          max: priceStats[0].maxPrice
-        } : { min: 0, max: 1000 }
-      }
-    });
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
-};
-
-// @desc    Get single product
-// @route   GET /api/products/:id
-// @access  Public
-const getProductById = async (req, res) => {
-  try {
-    const product = await Product.findById(req.params.id);
-
-    if (product) {
-      // Get related products (same category)
-      const relatedProducts = await Product.find({
-        category: product.category,
-        _id: { $ne: product._id }
-      }).limit(4);
-
-      res.json({
-        success: true,
-        data: {
-          ...product.toObject(),
-          relatedProducts
-        }
-      });
-    } else {
-      res.status(404).json({ 
-        success: false,
-        message: 'Product not found' 
-      });
-    }
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
-};
-
-// @desc    Get products by category
-// @route   GET /api/products/category/:category
-// @access  Public
-const getProductsByCategory = async (req, res) => {
-  try {
-    const { category } = req.params;
-    const limit = Number(req.query.limit) || 10;
-
-    const products = await Product.find({ category })
-      .sort({ rating: -1 })
-      .limit(limit);
-
-    res.json({
-      success: true,
-      data: products
-    });
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
-};
-
-// @desc    Get featured products
-// @route   GET /api/products/featured
-// @access  Public
-const getFeaturedProducts = async (req, res) => {
-  try {
-    const products = await Product.find({ isFeatured: true })
-      .sort({ rating: -1 })
-      .limit(8);
-
-    res.json({
-      success: true,
-      data: products
-    });
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
-};
-
-// @desc    Get bestseller products
-// @route   GET /api/products/bestsellers
-// @access  Public
-const getBestsellerProducts = async (req, res) => {
-  try {
-    const products = await Product.find({ isBestSeller: true })
-      .sort({ rating: -1 })
-      .limit(8);
-
-    res.json({
-      success: true,
-      data: products
-    });
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
-};
-
-// @desc    Get new arrivals
-// @route   GET /api/products/new
-// @access  Public
-const getNewArrivals = async (req, res) => {
-  try {
-    const products = await Product.find({ isNewArrival: true })
-      .sort({ createdAt: -1 })
-      .limit(8);
-
-    res.json({
-      success: true,
-      data: products
-    });
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
-};
-
-// @desc    Create a product (Admin only)
-// @route   POST /api/products
-// @access  Private/Admin
-const createProduct = async (req, res) => {
-  try {
-    const productData = req.body;
-
-    const product = new Product(productData);
-    const createdProduct = await product.save();
-    
-    res.status(201).json({
-      success: true,
-      data: createdProduct
-    });
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
-};
-
-// @desc    Update a product (Admin only)
-// @route   PUT /api/products/:id
-// @access  Private/Admin
-const updateProduct = async (req, res) => {
-  try {
-    const product = await Product.findById(req.params.id);
-
-    if (product) {
-      const updatedProduct = await Product.findByIdAndUpdate(
-        req.params.id,
-        req.body,
-        { new: true, runValidators: true }
-      );
-      
-      res.json({
-        success: true,
-        data: updatedProduct
-      });
-    } else {
-      res.status(404).json({ 
-        success: false,
-        message: 'Product not found' 
-      });
-    }
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
-};
-
-// @desc    Delete a product (Admin only)
-// @route   DELETE /api/products/:id
-// @access  Private/Admin
-const deleteProduct = async (req, res) => {
-  try {
-    const product = await Product.findById(req.params.id);
-
-    if (product) {
-      await product.deleteOne();
-      res.json({
-        success: true,
-        message: 'Product removed'
-      });
-    } else {
-      res.status(404).json({ 
-        success: false,
-        message: 'Product not found' 
-      });
-    }
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
-};
-
-// @desc    Create product review
-// @route   POST /api/products/:id/reviews
-// @access  Private
-const createProductReview = async (req, res) => {
-  try {
-    const { rating, comment } = req.body;
-    const product = await Product.findById(req.params.id);
-
-    if (product) {
-      const alreadyReviewed = product.reviews.find(
-        r => r.user.toString() === req.user._id.toString()
-      );
-
-      if (alreadyReviewed) {
-        return res.status(400).json({ 
-          success: false,
-          message: 'Product already reviewed' 
-        });
-      }
-
-      const review = {
-        user: req.user._id,
-        name: req.user.name,
-        rating: Number(rating),
-        comment
-      };
-
-      product.reviews.push(review);
-      product.numReviews = product.reviews.length;
-      
-      // Calculate average rating
-      const totalRating = product.reviews.reduce((acc, item) => acc + item.rating, 0);
-      product.rating = totalRating / product.reviews.length;
-
-      await product.save();
-      
-      res.status(201).json({
-        success: true,
-        message: 'Review added'
-      });
-    } else {
-      res.status(404).json({ 
-        success: false,
-        message: 'Product not found' 
-      });
-    }
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
-};
-
-// @desc    Get all categories
-// @route   GET /api/products/categories/all
-// @access  Public
-const getCategories = async (req, res) => {
-  try {
-    const categories = await Product.aggregate([
-      {
-        $group: {
-          _id: '$category',
-          count: { $sum: 1 },
-          image: { $first: '$image' }
-        }
-      },
-      { $sort: { _id: 1 } }
-    ]);
-
-    res.json({
-      success: true,
-      data: categories
-    });
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
-};
-
-// @desc    Get all brands
-// @route   GET /api/products/brands/all
-// @access  Public
-const getBrands = async (req, res) => {
-  try {
-    const brands = await Product.aggregate([
-      {
-        $group: {
-          _id: '$brand',
-          count: { $sum: 1 }
-        }
-      },
-      { $sort: { _id: 1 } }
-    ]);
-
-    res.json({
-      success: true,
-      data: brands
-    });
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
-};
+const getCategories = groupBy('category');
+const getBrands = groupBy('brand');
 
 module.exports = {
   getProducts,
@@ -452,5 +175,5 @@ module.exports = {
   deleteProduct,
   createProductReview,
   getCategories,
-  getBrands
+  getBrands,
 };
