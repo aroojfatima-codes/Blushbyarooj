@@ -1,373 +1,273 @@
+const asyncHandler = require('express-async-handler');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
+const httpError = require('../utils/httpError');
+const { emailCustomer } = require('../utils/orderEmails');
+const { deliveryFeeFor } = require('../config/shipping');
+const { awaitsPayment, closeCheckout, createCheckout, getSession, refresh, refund, requireStripe, returnStock } = require('../utils/cardPayments');
 
-// @desc    Create new order
-// @route   POST /api/orders
-// @access  Private
-const addOrderItems = async (req, res) => {
-  try {
-    const {
-      orderItems,
-      shippingAddress,
-      paymentMethod,
-      taxPrice,
-      shippingPrice,
-    } = req.body;
-
-    if (orderItems && orderItems.length === 0) {
-      return res.status(400).json({ 
-        success: false,
-        message: 'No order items' 
-      });
-    }
-
-    // Check stock availability
-    for (const item of orderItems) {
-      const product = await Product.findById(item.product);
-      if (!product) {
-        return res.status(404).json({ 
-          success: false,
-          message: `Product ${item.name} not found` 
-        });
-      }
-      if (product.countInStock < item.qty) {
-        return res.status(400).json({ 
-          success: false,
-          message: `Insufficient stock for ${product.title}` 
-        });
-      }
-    }
-
-    // Calculate total price
-    const itemsPrice = orderItems.reduce(
-      (acc, item) => acc + item.price * item.qty,
-      0
-    );
-
-    const order = new Order({
-      orderItems: orderItems.map(item => ({
-        ...item,
-        product: item.product,
-        name: item.name,
-      })),
-      user: req.user._id,
-      shippingAddress,
-      paymentMethod,
-      taxPrice,
-      shippingPrice,
-      totalPrice: itemsPrice + taxPrice + shippingPrice,
-    });
-
-    const createdOrder = await order.save();
-
-    // Update stock
-    for (const item of orderItems) {
-      await Product.findByIdAndUpdate(item.product, {
-        $inc: { countInStock: -item.qty }
-      });
-    }
-
-    res.status(201).json({
-      success: true,
-      data: createdOrder
-    });
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
+const CAN_CANCEL = ['Pending', 'Processing'];
+const FINAL = ['Delivered', 'Cancelled'];
+const REQUIRED_ADDRESS = {
+  fullName: 'the name of the person receiving the order',
+  phone: 'a phone number for the courier',
+  street: 'the street address',
+  city: 'the city',
+  state: 'the province',
+  zipCode: 'the postal code',
 };
 
-// @desc    Get order by ID
-// @route   GET /api/orders/:id
-// @access  Private
-const getOrderById = async (req, res) => {
-  try {
-    const order = await Order.findById(req.params.id).populate(
-      'user',
-      'name email'
-    );
-
-    if (order) {
-      // Check if user is authorized to view this order
-      if (order.user._id.toString() !== req.user._id.toString() && !req.user.isAdmin) {
-        return res.status(401).json({ 
-          success: false,
-          message: 'Not authorized to view this order' 
-        });
-      }
-
-      res.json({
-        success: true,
-        data: order
-      });
-    } else {
-      res.status(404).json({ 
-        success: false,
-        message: 'Order not found' 
-      });
-    }
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
-};
-
-// @desc    Update order to paid
-// @route   PUT /api/orders/:id/pay
-// @access  Private
-const updateOrderToPaid = async (req, res) => {
-  try {
-    const order = await Order.findById(req.params.id);
-
-    if (order) {
+const setStatus = (order, status) => {
+  order.orderStatus = status;
+  order.statusHistory.push({ status, at: new Date() });
+  if (status === 'Delivered') {
+    order.isDelivered = true;
+    order.deliveredAt = new Date();
+    if (order.paymentMethod === 'COD') {
       order.isPaid = true;
-      order.paidAt = Date.now();
-      order.paymentResult = {
-        id: req.body.id,
-        status: req.body.status,
-        update_time: req.body.update_time,
-        email_address: req.body.email_address,
-      };
-
-      const updatedOrder = await order.save();
-
-      res.json({
-        success: true,
-        data: updatedOrder
-      });
-    } else {
-      res.status(404).json({ 
-        success: false,
-        message: 'Order not found' 
-      });
+      order.paidAt = new Date();
     }
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
   }
 };
 
-// @desc    Update order to delivered
-// @route   PUT /api/orders/:id/deliver
-// @access  Private/Admin
-const updateOrderToDelivered = async (req, res) => {
-  try {
-    const order = await Order.findById(req.params.id);
-
-    if (order) {
-      order.isDelivered = true;
-      order.deliveredAt = Date.now();
-      order.orderStatus = 'Delivered';
-
-      const updatedOrder = await order.save();
-
-      res.json({
-        success: true,
-        data: updatedOrder
-      });
-    } else {
-      res.status(404).json({ 
-        success: false,
-        message: 'Order not found' 
-      });
-    }
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
+const findOrder = async (id) => {
+  const order = await Order.findById(id).populate('user', 'name email');
+  if (!order) throw httpError(404, 'We could not find that order');
+  return order;
 };
 
-// @desc    Update order status
-// @route   PUT /api/orders/:id/status
-// @access  Private/Admin
-const updateOrderStatus = async (req, res) => {
-  try {
-    const { status } = req.body;
-    const order = await Order.findById(req.params.id);
+// @route POST /api/orders
+const addOrderItems = asyncHandler(async (req, res) => {
+  const { orderItems, shippingAddress = {} } = req.body;
+  const paymentMethod = req.body.paymentMethod === 'Card' ? 'Card' : 'COD';
+  if (paymentMethod === 'Card') requireStripe();
+  if (!Array.isArray(orderItems) || !orderItems.length) throw httpError(400, 'Your cart is empty');
 
-    if (order) {
-      order.orderStatus = status;
-      
-      if (status === 'Delivered') {
-        order.isDelivered = true;
-        order.deliveredAt = Date.now();
-      } else if (status === 'Cancelled') {
-        // Restore stock when order is cancelled
-        for (const item of order.orderItems) {
-          await Product.findByIdAndUpdate(item.product, {
-            $inc: { countInStock: item.qty }
-          });
-        }
+  for (const [field, label] of Object.entries(REQUIRED_ADDRESS)) {
+    if (!String(shippingAddress[field] ?? '').trim()) throw httpError(400, `Please add ${label}`, { field });
+  }
+
+  // Names and prices come from the database. The browser only says what and how many.
+  const reserved = [];
+  let order;
+  try {
+    for (const { product: id, qty } of orderItems) {
+      const quantity = Number(qty);
+      if (!Number.isInteger(quantity) || quantity < 1) throw httpError(400, 'Each item needs a quantity of 1 or more');
+
+      // Check and take stock in one step, so two shoppers cannot buy the same last item
+      const product = await Product.findOneAndUpdate(
+        { _id: id, countInStock: { $gte: quantity } },
+        { $inc: { countInStock: -quantity } }
+      );
+      if (!product) {
+        const current = await Product.findById(id);
+        if (!current) throw httpError(409, 'An item in your cart is no longer sold. Remove it to continue');
+        throw httpError(
+          409,
+          current.countInStock
+            ? `Only ${current.countInStock} of ${current.title} left. Lower the quantity to continue`
+            : `${current.title} just sold out. Remove it to continue`
+        );
       }
-
-      const updatedOrder = await order.save();
-
-      res.json({
-        success: true,
-        data: updatedOrder
-      });
-    } else {
-      res.status(404).json({ 
-        success: false,
-        message: 'Order not found' 
-      });
+      reserved.push({ product: product._id, name: product.title, image: product.image, price: product.price, qty: quantity });
     }
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
+
+    const itemsPrice = reserved.reduce((sum, i) => sum + i.price * i.qty, 0);
+    order = await Order.create({
+      user: req.user._id,
+      orderItems: reserved,
+      shippingAddress,
+      paymentMethod,
+      taxPrice: 0,
+      shippingPrice: deliveryFeeFor(itemsPrice),
+      statusHistory: [{ status: 'Pending' }],
     });
+    // A card order is saved first, then paid on Stripe's own page
+    const checkoutUrl = paymentMethod === 'Card' ? await createCheckout(order, req.user.email) : undefined;
+    res.status(201).json({ success: true, data: order, checkoutUrl });
+    // Card orders are confirmed by email once Stripe says they are paid
+    if (paymentMethod === 'COD') emailCustomer(order, 'confirmed');
+  } catch (error) {
+    if (order) await order.deleteOne();
+    await returnStock(reserved);
+    throw error;
+  }
+});
+
+// @route GET /api/orders/:id
+const getOrderById = asyncHandler(async (req, res) => {
+  const order = await findOrder(req.params.id);
+  if (!req.user.isAdmin && !order.user?._id.equals(req.user._id)) {
+    throw httpError(404, 'We could not find that order');
+  }
+  res.json({ success: true, data: order });
+});
+
+const findMyOrder = async (req) => {
+  const order = await findOrder(req.params.id);
+  if (!order.user?._id.equals(req.user._id)) throw httpError(404, 'We could not find that order');
+  return order;
+};
+
+// Closes any open card payment, sends back money already paid, then returns the stock
+const cancelOrder = async (order) => {
+  const latest = await closeCheckout(order);
+  if (latest.orderStatus === 'Cancelled') return;
+  if (latest.isPaid) await refund(latest);
+  const { modifiedCount } = await Order.updateOne(
+    { _id: order._id, orderStatus: latest.orderStatus },
+    { $set: { orderStatus: 'Cancelled' }, $push: { statusHistory: { status: 'Cancelled', at: new Date() } } }
+  );
+  if (modifiedCount) {
+    await returnStock(order.orderItems);
+    emailCustomer(await Order.findById(order._id), 'Cancelled');
   }
 };
 
-// @desc    Get logged in user orders
-// @route   GET /api/orders/myorders
-// @access  Private
-const getMyOrders = async (req, res) => {
-  try {
-    const orders = await Order.find({ user: req.user._id }).sort({ createdAt: -1 });
-    
-    res.json({
-      success: true,
-      data: orders
-    });
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
+// @route POST /api/orders/:id/checkout  (go back to Stripe for an order not paid yet)
+const payForOrder = asyncHandler(async (req, res) => {
+  const order = await findMyOrder(req);
+  if (awaitsPayment(order)) {
+    const session = await getSession(order);
+    if (session.status === 'open') return res.json({ success: true, checkoutUrl: session.url });
+    await refresh(order);
   }
+  res.json({ success: true, data: await findOrder(req.params.id) });
+});
+
+// @route POST /api/orders/:id/confirm-payment  (the shopper has returned from Stripe)
+const confirmPayment = asyncHandler(async (req, res) => {
+  await refresh(await findMyOrder(req));
+  res.json({ success: true, data: await findOrder(req.params.id) });
+});
+
+// @route PUT /api/orders/:id/pay-on-delivery
+const switchToCash = asyncHandler(async (req, res) => {
+  const order = await findMyOrder(req);
+  if (!awaitsPayment(order)) throw httpError(409, 'This order is no longer waiting for a card payment');
+  const latest = await closeCheckout(order);
+  if (latest.isPaid) {
+    emailCustomer(latest, 'confirmed');
+    throw httpError(409, 'Your card payment has just gone through, so there is nothing more to pay');
+  }
+  await Order.updateOne({ _id: order._id, isPaid: false, orderStatus: 'Pending' }, { $set: { paymentMethod: 'COD' }, $unset: { card: 1 } });
+  const updated = await findOrder(req.params.id);
+  res.json({ success: true, data: updated });
+  emailCustomer(updated, 'confirmed');
+});
+
+// @route PUT /api/orders/:id/cancel (the shopper who placed it)
+const cancelMyOrder = asyncHandler(async (req, res) => {
+  const order = await findMyOrder(req);
+  if (!CAN_CANCEL.includes(order.orderStatus)) {
+    throw httpError(409, `This order is already ${order.orderStatus.toLowerCase()}, so it cannot be cancelled here`);
+  }
+  await cancelOrder(order);
+  res.json({ success: true, data: await findOrder(req.params.id) });
+});
+
+// @route PUT /api/orders/:id/pay (admin)
+const updateOrderToPaid = asyncHandler(async (req, res) => {
+  const order = await findOrder(req.params.id);
+  if (order.paymentMethod === 'Card') throw httpError(409, 'Card payments are confirmed by Stripe, not by hand');
+  order.isPaid = true;
+  order.paidAt = new Date();
+  await order.save();
+  res.json({ success: true, data: order });
+});
+
+const changeStatus = async (req, res, status) => {
+  const order = await findOrder(req.params.id);
+  if (!Order.schema.path('orderStatus').enumValues.includes(status)) throw httpError(400, 'That is not an order status');
+  if (order.orderStatus === status) return res.json({ success: true, data: order });
+  if (FINAL.includes(order.orderStatus)) {
+    throw httpError(409, `A ${order.orderStatus.toLowerCase()} order cannot be changed`);
+  }
+  if (status === 'Cancelled') {
+    await cancelOrder(order);
+    return res.json({ success: true, data: await findOrder(req.params.id) });
+  }
+  if (awaitsPayment(order)) throw httpError(409, 'This order has not been paid yet, so it cannot move on');
+  setStatus(order, status);
+  await order.save();
+  res.json({ success: true, data: order });
+  emailCustomer(order, status);
 };
 
-// @desc    Get all orders
-// @route   GET /api/orders
-// @access  Private/Admin
-const getOrders = async (req, res) => {
-  try {
-    const pageSize = 10;
-    const page = Number(req.query.pageNumber) || 1;
+// @route PUT /api/orders/:id/status (admin)
+const updateOrderStatus = asyncHandler((req, res) => changeStatus(req, res, req.body.status));
+// @route PUT /api/orders/:id/deliver (admin)
+const updateOrderToDelivered = asyncHandler((req, res) => changeStatus(req, res, 'Delivered'));
 
-    const count = await Order.countDocuments({});
-    const orders = await Order.find({})
-      .populate('user', 'id name email')
+// @route GET /api/orders/myorders
+const getMyOrders = asyncHandler(async (req, res) => {
+  const orders = await Order.find({ user: req.user._id }).sort({ createdAt: -1 });
+  res.json({ success: true, data: orders });
+});
+
+// @route GET /api/orders (admin)
+const getOrders = asyncHandler(async (req, res) => {
+  const pageSize = 10;
+  const page = Math.max(Number(req.query.pageNumber) || 1, 1);
+  const query = req.query.status ? { orderStatus: String(req.query.status) } : {};
+
+  const [total, orders] = await Promise.all([
+    Order.countDocuments(query),
+    Order.find(query)
+      .populate('user', 'name email')
       .sort({ createdAt: -1 })
-      .limit(pageSize)
-      .skip(pageSize * (page - 1));
+      .skip(pageSize * (page - 1))
+      .limit(pageSize),
+  ]);
+  res.json({ success: true, data: orders, page, pages: Math.ceil(total / pageSize), total });
+});
 
-    res.json({
-      success: true,
-      data: orders,
-      page,
-      pages: Math.ceil(count / pageSize),
-      total: count
-    });
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
-};
+// @route DELETE /api/orders/:id (admin)
+const deleteOrder = asyncHandler(async (req, res) => {
+  const order = await findOrder(req.params.id);
+  if (!FINAL.includes(order.orderStatus)) await cancelOrder(order);
+  await order.deleteOne();
+  res.json({ success: true, message: 'Order deleted' });
+});
 
-// @desc    Delete order
-// @route   DELETE /api/orders/:id
-// @access  Private/Admin
-const deleteOrder = async (req, res) => {
-  try {
-    const order = await Order.findById(req.params.id);
+// @route GET /api/orders/stats (admin)
+const getOrderStats = asyncHandler(async (req, res) => {
+  // Unpaid card orders are not sales yet. They are counted on their own.
+  const unpaid = { paymentMethod: 'Card', isPaid: false, orderStatus: 'Pending' };
+  const [byStatus, lowStock, totalProducts, awaitingPayment] = await Promise.all([
+    Order.aggregate([{ $match: { $nor: [unpaid] } }, { $group: { _id: '$orderStatus', count: { $sum: 1 }, total: { $sum: '$totalPrice' } } }]),
+    Product.find({ countInStock: { $lte: 5 } }).select('title image countInStock').sort({ countInStock: 1 }).limit(8),
+    Product.countDocuments(),
+    Order.countDocuments(unpaid),
+  ]);
 
-    if (order) {
-      // Restore stock if order is cancelled/deleted
-      if (order.orderStatus !== 'Delivered' && order.orderStatus !== 'Cancelled') {
-        for (const item of order.orderItems) {
-          await Product.findByIdAndUpdate(item.product, {
-            $inc: { countInStock: item.qty }
-          });
-        }
-      }
-      
-      await order.deleteOne();
-      
-      res.json({
-        success: true,
-        message: 'Order removed'
-      });
-    } else {
-      res.status(404).json({ 
-        success: false,
-        message: 'Order not found' 
-      });
-    }
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
-};
-
-// @desc    Get order statistics
-// @route   GET /api/orders/stats
-// @access  Private/Admin
-const getOrderStats = async (req, res) => {
-  try {
-    const totalOrders = await Order.countDocuments();
-    const totalRevenue = await Order.aggregate([
-      {
-        $group: {
-          _id: null,
-          total: { $sum: '$totalPrice' }
-        }
-      }
-    ]);
-    
-    const ordersByStatus = await Order.aggregate([
-      {
-        $group: {
-          _id: '$orderStatus',
-          count: { $sum: 1 }
-        }
-      }
-    ]);
-
-    const recentOrders = await Order.find()
-      .sort({ createdAt: -1 })
-      .limit(5)
-      .populate('user', 'name');
-
-    res.json({
-      success: true,
-      data: {
-        totalOrders,
-        totalRevenue: totalRevenue[0]?.total || 0,
-        ordersByStatus,
-        recentOrders
-      }
-    });
-  } catch (error) {
-    res.status(500).json({ 
-      success: false,
-      message: error.message 
-    });
-  }
-};
+  res.json({
+    success: true,
+    data: {
+      awaitingPayment,
+      totalOrders: byStatus.reduce((sum, s) => sum + s.count, 0),
+      // Cancelled orders earned nothing
+      totalRevenue: byStatus.filter((s) => s._id !== 'Cancelled').reduce((sum, s) => sum + s.total, 0),
+      ordersByStatus: Object.fromEntries(byStatus.map((s) => [s._id, s.count])),
+      totalProducts,
+      lowStock,
+    },
+  });
+});
 
 module.exports = {
   addOrderItems,
   getOrderById,
+  payForOrder,
+  confirmPayment,
+  switchToCash,
+  cancelMyOrder,
   updateOrderToPaid,
   updateOrderToDelivered,
   updateOrderStatus,
   getMyOrders,
   getOrders,
   deleteOrder,
-  getOrderStats
+  getOrderStats,
 };

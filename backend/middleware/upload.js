@@ -1,37 +1,19 @@
 const multer = require('multer');
 const path = require('path');
+const httpError = require('../utils/httpError');
 
-// Set storage engine
+const TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
+
 const storage = multer.diskStorage({
-  destination: './uploads/',
-  filename: function(req, file, cb) {
-    cb(null, `${file.fieldname}-${Date.now()}${path.extname(file.originalname)}`);
-  }
+  destination: path.join(__dirname, '..', 'uploads'),
+  // The extension comes from the detected type, never from the uploaded name
+  filename: (req, file, cb) =>
+    cb(null, `product-${Date.now()}-${Math.round(Math.random() * 1e6)}${TYPES[file.mimetype]}`),
 });
 
-// Check file type
-const checkFileType = (file, cb) => {
-  // Allowed ext
-  const filetypes = /jpeg|jpg|png|gif/;
-  // Check ext
-  const extname = filetypes.test(path.extname(file.originalname).toLowerCase());
-  // Check mime
-  const mimetype = filetypes.test(file.mimetype);
-
-  if (mimetype && extname) {
-    return cb(null, true);
-  } else {
-    cb('Error: Images Only!');
-  }
-};
-
-// Initialize upload
-const upload = multer({
-  storage: storage,
-  limits: { fileSize: 1000000 }, // 1MB
-  fileFilter: function(req, file, cb) {
-    checkFileType(file, cb);
-  }
+module.exports = multer({
+  storage,
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: (req, file, cb) =>
+    TYPES[file.mimetype] ? cb(null, true) : cb(httpError(400, 'Choose a JPG, PNG, WebP or GIF image')),
 });
-
-module.exports = upload;

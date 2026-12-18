@@ -1,138 +1,46 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { FiChevronRight } from 'react-icons/fi';
 import { orderService } from '../services/orderService';
-import LoadingSpinner from '../components/UI/LoadingSpinner';
-import { FiPackage } from 'react-icons/fi';
+import { useAsync } from '../hooks/useAsync';
+import { usePageTitle } from '../hooks/usePageTitle';
+import { awaitsPayment, formatDate, formatPrice, orderNumber, plural } from '../utils/helpers';
+import { LoadError } from '../components/UI/Alert';
+import ProductImage from '../components/UI/ProductImage';
+import { EmptyState, StatusBadge } from '../components/UI/Bits';
 
 const Orders = () => {
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const { user } = useAuth();
-
-  useEffect(() => {
-    if (!user) {
-      return;
-    }
-    fetchOrders();
-  }, [user]);
-
-  const fetchOrders = async () => {
-    try {
-      const response = await orderService.getMyOrders();
-      setOrders(response.data);
-    } catch (error) {
-      console.error('Error fetching orders:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const getStatusBadgeClass = (status) => {
-    switch(status) {
-      case 'Delivered':
-        return 'badge-success';
-      case 'Cancelled':
-        return 'badge-danger';
-      case 'Shipped':
-        return 'badge-primary';
-      default:
-        return 'badge-warning';
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <LoadingSpinner size="lg" />
-      </div>
-    );
-  }
+  usePageTitle('My orders');
+  const { data: orders, error, reload } = useAsync(() => orderService.getMyOrders().then((r) => r.data), []);
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
-      <div className="container mx-auto px-4">
-        <h1 className="text-3xl font-bold mb-8">My Orders</h1>
-        
-        {orders.length === 0 ? (
-          <div className="bg-white rounded-lg shadow-lg p-12 text-center">
-            <FiPackage className="text-6xl text-gray-400 mx-auto mb-4" />
-            <h2 className="text-2xl font-semibold text-gray-800 mb-2">No Orders Yet</h2>
-            <p className="text-gray-600 mb-6">
-              You haven't placed any orders yet. Start shopping to place your first order!
-            </p>
-            <Link
-              to="/products"
-              className="inline-block bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors"
-            >
-              Browse Products
-            </Link>
-          </div>
+    <div className="wrap max-w-4xl pt-6 lg:pt-10">
+      <h1 className="title">My orders</h1>
+      <div className="mt-6">
+        {error ? (
+          <LoadError error={error} onRetry={reload} title="Your orders did not load" />
+        ) : !orders ? (
+          <div role="status" className="space-y-4">{[1, 2, 3].map((n) => <div key={n} className="skeleton h-36 !rounded-2xl" />)}<span className="sr-only">Loading orders</span></div>
+        ) : !orders.length ? (
+          <EmptyState image="/images/products/gulab-toner.svg" title="No orders yet" action="Start shopping" to="/products">When you place an order, you can track it, cancel it or buy it again from here.</EmptyState>
         ) : (
-          <div className="space-y-6">
-            {orders.map((order) => (
-              <div key={order._id} className="bg-white rounded-lg shadow-lg overflow-hidden">
-                <div className="bg-gray-50 px-6 py-4 border-b">
-                  <div className="flex flex-wrap items-center justify-between">
-                    <div>
-                      <p className="text-sm text-gray-600">Order ID: {order._id}</p>
-                      <p className="text-sm text-gray-600">
-                        Placed on: {new Date(order.createdAt).toLocaleDateString()}
-                      </p>
-                    </div>
-                    <div className="flex items-center space-x-4">
-                      <span className={`badge ${getStatusBadgeClass(order.orderStatus)}`}>
-                        {order.orderStatus}
-                      </span>
-                      <Link
-                        to={`/order/${order._id}`}
-                        className="text-blue-600 hover:text-blue-800 text-sm font-semibold"
-                      >
-                        View Details →
-                      </Link>
-                    </div>
-                  </div>
+          <ul className="space-y-4">
+            {orders.map((o) => (
+              <li key={o._id} className="panel relative p-4 hover:border-field sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  <h2 className="font-semibold"><Link to={`/order/${o._id}`} className="after:absolute after:inset-0 after:rounded-2xl hover:text-rose">Order {orderNumber(o._id)}</Link></h2>
+                  <StatusBadge status={o.orderStatus} unpaid={awaitsPayment(o)} />
                 </div>
-                
-                <div className="p-6">
-                  <div className="space-y-4">
-                    {order.orderItems.map((item, index) => (
-                      <div key={index} className="flex items-center space-x-4">
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          className="w-16 h-16 object-cover rounded"
-                        />
-                        <div className="flex-1">
-                          <h3 className="font-semibold">{item.name}</h3>
-                          <p className="text-sm text-gray-600">
-                            Quantity: {item.qty} × ${item.price}
-                          </p>
-                        </div>
-                        <p className="font-semibold">
-                          ${(item.qty * item.price).toFixed(2)}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                  
-                  <div className="mt-4 pt-4 border-t flex justify-between items-center">
-                    <div>
-                      <p className="text-sm text-gray-600">
-                        Shipping to: {order.shippingAddress.street}, {order.shippingAddress.city}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm text-gray-600">Total Amount:</p>
-                      <p className="text-xl font-bold text-blue-600">
-                        ${order.totalPrice.toFixed(2)}
-                      </p>
-                    </div>
-                  </div>
+                <p className="text-sm text-muted">Placed {formatDate(o.createdAt)}</p>
+                <div className="mt-3 flex items-center gap-2">
+                  {o.orderItems.slice(0, 4).map((i) => <span key={i._id} className="h-16 w-14 overflow-hidden rounded-lg bg-rose-soft"><ProductImage src={i.image} alt={i.name} className="h-full w-full" /></span>)}
+                  {o.orderItems.length > 4 && <span className="px-1 text-sm text-muted">and {o.orderItems.length - 4} more</span>}
+                  <span className="ml-auto text-right"><span className="block font-semibold tabular-nums">{formatPrice(o.totalPrice)}</span><span className="text-sm text-muted">{plural(o.orderItems.reduce((s, i) => s + i.qty, 0), 'item')}</span></span>
+                  <FiChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </div>

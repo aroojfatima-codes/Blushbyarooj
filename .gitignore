@@ -14,7 +14,6 @@ pnpm-lock.yaml
 .env.development
 .env.production
 .env.test
-.env.example
 backend/.env
 frontend/.env
 
@@ -68,3 +67,6 @@ firebase-debug.log
 # docker
 *.pid
 docker-compose.override.yml
+
+# local tooling
+.commandcode/

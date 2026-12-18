@@ -1,48 +1,14 @@
 import api from './api';
 
+const body = (promise) => promise.then((response) => response.data);
+
 export const authService = {
-  async register(userData) {
-    const response = await api.post('/auth/register', userData);
-    if (response.data.success) {
-      localStorage.setItem('user', JSON.stringify(response.data.data));
-    }
-    return response.data;
-  },
-
-  async login(credentials) {
-    const response = await api.post('/auth/login', credentials);
-    if (response.data.success) {
-      localStorage.setItem('user', JSON.stringify(response.data.data));
-    }
-    return response.data;
-  },
-
-  async googleLogin(token) {
-    const response = await api.post('/auth/google', { token });
-    if (response.data.success) {
-      localStorage.setItem('user', JSON.stringify(response.data.data));
-    }
-    return response.data;
-  },
-
-  logout() {
-    localStorage.removeItem('user');
-  },
-
-  getCurrentUser() {
-    return JSON.parse(localStorage.getItem('user'));
-  },
-
-  async getProfile() {
-    const response = await api.get('/auth/profile');
-    return response.data;
-  },
-
-  async updateProfile(userData) {
-    const response = await api.put('/auth/profile', userData);
-    if (response.data.success) {
-      localStorage.setItem('user', JSON.stringify(response.data.data));
-    }
-    return response.data;
-  },
+  register: ({ name, email, password }) => body(api.post('/auth/register', { name, email, password })),
+  login: ({ email, password }) => body(api.post('/auth/login', { email, password })),
+  googleLogin: (token) => body(api.post('/auth/google', { token })),
+  forgotPassword: (email) => body(api.post('/auth/forgot-password', { email })),
+  resetPassword: (token, password) => body(api.put(`/auth/reset-password/${token}`, { password })),
+  getProfile: () => body(api.get('/auth/profile')),
+  updateProfile: (changes) => body(api.put('/auth/profile', changes)),
+  changePassword: (passwords) => body(api.put('/auth/password', passwords)),
 };

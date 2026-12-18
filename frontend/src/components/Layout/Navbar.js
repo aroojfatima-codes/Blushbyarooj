@@ -1,250 +1,154 @@
 import React, { Fragment } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Menu, Transition } from '@headlessui/react';
+import { FiGrid, FiHeart, FiHome, FiList, FiLogOut, FiMoon, FiPackage, FiSearch, FiShoppingBag, FiUser } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
-import { Menu, Transition } from '@headlessui/react';
-import { 
-  FiShoppingCart, 
-  FiLogOut, 
-  FiUser, 
-  FiPackage,
-  FiHome,
-  FiShoppingBag,
-  FiInfo,
-  FiPhone,
-  FiHeart
-} from 'react-icons/fi';
+import { useWishlist } from '../../context/WishlistContext';
+import { STORE } from '../../utils/constants';
+import { plural } from '../../utils/helpers';
+import Button from '../UI/Button';
+import { Drawer } from '../UI/Dialog';
+import Logo from './Logo';
+import SearchBox from './SearchBox';
 
-const Navbar = () => {
+const Badge = ({ count }) =>
+  count > 0 && (
+    <span aria-hidden="true" className="absolute -right-2.5 -top-2 grid ring-2 ring-page h-5 min-w-[1.25rem] place-items-center rounded-full bg-rose px-1 text-xs font-semibold tabular-nums text-rose-on">
+      {count > 99 ? '99+' : count}
+    </span>
+  );
+
+const IconLink = ({ to, icon: Icon, label, text, count = 0, className = '' }) => (
+  <NavLink
+    to={to}
+    aria-label={count ? `${label}, ${plural(count, 'item')}` : label}
+    className={({ isActive }) => `flex min-h-[44px] items-center gap-2 rounded-xl px-2.5 font-medium hover:bg-subtle ${isActive ? 'text-rose' : ''} ${className}`}
+  >
+    <span className="relative"><Icon className="h-6 w-6" aria-hidden="true" /><Badge count={count} /></span>
+    {text && <span className="hidden xl:inline">{text}</span>}
+  </NavLink>
+);
+
+const AccountMenu = () => {
   const { user, logout, isAdmin } = useAuth();
-  const { getItemCount } = useCart();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const handleLogout = () => {
-    logout();
-    navigate('/');
-  };
-
-  // Home page navbar (without cart)
-  if (location.pathname === '/') {
-    return (
-      <nav className="bg-white shadow-lg sticky top-0 z-50">
-        <div className="container mx-auto px-4">
-          <div className="flex justify-between items-center h-16">
-            <Link to="/" className="flex items-center space-x-2">
-              <FiShoppingBag className="text-2xl text-pink-600" />
-              <span className="text-2xl font-bold bg-gradient-to-r from-pink-600 to-purple-600 bg-clip-text text-transparent">
-                Arooj Brand
-              </span>
-            </Link>
-            
-            <div className="flex items-center space-x-4">
-              {!user ? (
-                <>
-                  <Link
-                    to="/signup"
-                    className="bg-pink-600 text-white px-6 py-2 rounded-lg hover:bg-pink-700 transition-all duration-200 transform hover:scale-105"
-                  >
-                    Sign Up
-                  </Link>
-                  <Link
-                    to="/signin"
-                    className="bg-gray-200 text-gray-800 px-6 py-2 rounded-lg hover:bg-gray-300 transition-all duration-200 transform hover:scale-105"
-                  >
-                    Sign In
-                  </Link>
-                </>
-              ) : (
-                <button
-                  onClick={handleLogout}
-                  className="flex items-center space-x-2 bg-red-500 text-white px-6 py-2 rounded-lg hover:bg-red-600 transition-all duration-200"
-                >
-                  <FiLogOut />
-                  <span>Logout</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </nav>
-    );
+  if (!user) {
+    const from = location.pathname.startsWith('/sign') ? location.state?.from : location.pathname + location.search;
+    return <Button to="/signin" state={{ from }} size="sm" variant="secondary" className="ml-1 hidden min-h-[44px] whitespace-nowrap sm:inline-flex">Sign in</Button>;
   }
 
-  // Other pages navbar
+  const items = [
+    ['/orders', 'My orders', FiPackage],
+    ['/profile', 'My details', FiUser],
+    ...(isAdmin ? [['/admin', 'Manage store', FiGrid]] : []),
+  ];
+  const row = (active) => `flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-left ${active ? 'bg-subtle' : ''}`;
+
   return (
-    <nav className="bg-white shadow-lg sticky top-0 z-50">
-      <div className="container mx-auto px-4">
-        <div className="flex justify-between items-center h-16">
-          {/* Logo */}
-          <Link to="/" className="flex items-center space-x-2">
-            <FiShoppingBag className="text-2xl text-pink-600" />
-            <span className="text-2xl font-bold bg-gradient-to-r from-pink-600 to-purple-600 bg-clip-text text-transparent">
-              Arooj Brand
-            </span>
-          </Link>
-          
-          {/* 🔥 MAIN NAVIGATION LINKS - SPACE INCREASED */}
-          <div className="hidden md:flex items-center space-x-8 lg:space-x-12">  {/* 👈 YAHAN SPACE BADHAI */}
-            <Link 
-              to="/" 
-              className={`flex items-center space-x-1 text-gray-600 hover:text-pink-600 transition-colors ${
-                location.pathname === '/' ? 'text-pink-600 font-semibold' : ''
-              }`}
-            >
-              <FiHome className="text-lg" />
-              <span>Home</span>
-            </Link>
-            
-            <Link 
-              to="/about" 
-              className={`flex items-center space-x-1 text-gray-600 hover:text-pink-600 transition-colors ${
-                location.pathname === '/about' ? 'text-pink-600 font-semibold' : ''
-              }`}
-            >
-              <FiInfo className="text-lg" />
-              <span>About</span>
-            </Link>
-            
-            <Link 
-              to="/contact" 
-              className={`flex items-center space-x-1 text-gray-600 hover:text-pink-600 transition-colors ${
-                location.pathname === '/contact' ? 'text-pink-600 font-semibold' : ''
-              }`}
-            >
-              <FiPhone className="text-lg" />
-              <span>Contact</span>
-            </Link>
-            
-            <Link 
-              to="/products" 
-              className={`flex items-center space-x-1 text-gray-600 hover:text-pink-600 transition-colors ${
-                location.pathname === '/products' ? 'text-pink-600 font-semibold' : ''
-              }`}
-            >
-              <FiPackage className="text-lg" />
-              <span>Products</span>
-            </Link>
+    <Menu as="div" className="relative hidden sm:block">
+      <Menu.Button className="flex min-h-[44px] items-center gap-2 rounded-xl px-2 font-medium hover:bg-subtle">
+        <span className="grid h-8 w-8 place-items-center rounded-full bg-step-2 text-sm font-semibold text-white" aria-hidden="true">{user.name.charAt(0).toUpperCase()}</span>
+        <span className="hidden max-w-[7rem] truncate xl:block">{user.name.split(' ')[0]}</span>
+        <span className="sr-only">Account menu</span>
+      </Menu.Button>
+      <Transition as={Fragment} enter="transition duration-100" enterFrom="opacity-0 -translate-y-1" enterTo="opacity-100" leave="transition duration-75" leaveTo="opacity-0">
+        <Menu.Items className="absolute right-0 z-40 mt-2 w-60 rounded-2xl border border-line bg-surface p-2 shadow-xl focus:outline-none">
+          <p className="truncate px-3 py-2 text-sm text-muted">{user.email}</p>
+          {items.map(([to, label, Icon]) => (
+            <Menu.Item key={to}>{({ active }) => <Link to={to} className={row(active)}><Icon aria-hidden="true" /> {label}</Link>}</Menu.Item>
+          ))}
+          <div className="my-1 border-t border-line" />
+          <Menu.Item>{({ active }) => <button type="button" className={row(active)} onClick={() => { logout(); navigate('/'); }}><FiLogOut aria-hidden="true" /> Sign out</button>}</Menu.Item>
+        </Menu.Items>
+      </Transition>
+    </Menu>
+  );
+};
 
-            {/* Wishlist Link - Optional */}
-            <Link 
-              to="/wishlist" 
-              className={`flex items-center space-x-1 text-gray-600 hover:text-pink-600 transition-colors ${
-                location.pathname === '/wishlist' ? 'text-pink-600 font-semibold' : ''
-              }`}
-            >
-              <FiHeart className="text-lg" />
-              <span>Wishlist</span>
-            </Link>
-          </div>
-          
-          {/* Right Side Icons */}
-          <div className="flex items-center space-x-6">
-            {/* Cart Icon with Badge */}
-            <Link to="/cart" className="relative group">
-              <FiShoppingCart className="text-2xl text-gray-600 group-hover:text-pink-600 transition-colors" />
-              {getItemCount() > 0 && (
-                <span className="absolute -top-2 -right-2 bg-pink-600 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center animate-pulse">
-                  {getItemCount()}
-                </span>
-              )}
-            </Link>
-            
-            {/* User Menu */}
-            <Menu as="div" className="relative">
-              <Menu.Button className="flex items-center space-x-2 focus:outline-none">
-                <div className="w-8 h-8 rounded-full bg-pink-600 flex items-center justify-center text-white font-semibold">
-                  {user?.name?.charAt(0).toUpperCase()}
-                </div>
-              </Menu.Button>
-              
-              <Transition
-                as={Fragment}
-                enter="transition ease-out duration-100"
-                enterFrom="transform opacity-0 scale-95"
-                enterTo="transform opacity-100 scale-100"
-                leave="transition ease-in duration-75"
-                leaveFrom="transform opacity-100 scale-100"
-                leaveTo="transform opacity-0 scale-95"
-              >
-                <Menu.Items className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-xl py-1 z-50 border">
-                  <Menu.Item>
-                    {({ active }) => (
-                      <Link
-                        to="/profile"
-                        className={`${
-                          active ? 'bg-gray-100' : ''
-                        } flex items-center space-x-2 px-4 py-2 text-sm text-gray-700`}
-                      >
-                        <FiUser />
-                        <span>Profile</span>
-                      </Link>
-                    )}
-                  </Menu.Item>
-                  
-                  <Menu.Item>
-                    {({ active }) => (
-                      <Link
-                        to="/orders"
-                        className={`${
-                          active ? 'bg-gray-100' : ''
-                        } flex items-center space-x-2 px-4 py-2 text-sm text-gray-700`}
-                      >
-                        <FiPackage />
-                        <span>My Orders</span>
-                      </Link>
-                    )}
-                  </Menu.Item>
+const NAV = [['/products', 'Shop'], ['/routine', 'Routine finder'], ['/help', 'Help']];
 
-                  <Menu.Item>
-                    {({ active }) => (
-                      <Link
-                        to="/wishlist"
-                        className={`${
-                          active ? 'bg-gray-100' : ''
-                        } flex items-center space-x-2 px-4 py-2 text-sm text-gray-700`}
-                      >
-                        <FiHeart />
-                        <span>Wishlist</span>
-                      </Link>
-                    )}
-                  </Menu.Item>
-                  
-                  {isAdmin && (
-                    <Menu.Item>
-                      {({ active }) => (
-                        <Link
-                          to="/admin"
-                          className={`${
-                            active ? 'bg-gray-100' : ''
-                          } flex items-center space-x-2 px-4 py-2 text-sm text-purple-600 font-semibold`}
-                        >
-                          <FiShoppingBag />
-                          <span>Admin Panel</span>
-                        </Link>
-                      )}
-                    </Menu.Item>
-                  )}
-                  
-                  <Menu.Item>
-                    {({ active }) => (
-                      <button
-                        onClick={handleLogout}
-                        className={`${
-                          active ? 'bg-gray-100' : ''
-                        } flex items-center space-x-2 px-4 py-2 text-sm text-red-600 w-full text-left`}
-                      >
-                        <FiLogOut />
-                        <span>Logout</span>
-                      </button>
-                    )}
-                  </Menu.Item>
-                </Menu.Items>
-              </Transition>
-            </Menu>
-          </div>
+const Navbar = ({ onOpenSettings, searchRef, searchOpen, setSearchOpen }) => {
+  const { itemCount } = useCart();
+  const { wishlistItems } = useWishlist();
+
+  return (
+    <header className="sticky top-0 z-30 border-b border-line bg-page">
+      <div className="wrap flex h-16 items-center gap-2 lg:h-[4.5rem] lg:gap-4">
+        <Link to="/" aria-label={`${STORE.name} home`} className="mr-auto shrink-0 rounded-lg lg:mr-2"><Logo /></Link>
+
+        <nav aria-label="Main" className="hidden md:block">
+          <ul className="flex items-center">
+            {NAV.map(([to, label]) => (
+              <li key={to}>
+                <NavLink
+                  to={to}
+                  className={({ isActive }) =>
+                    `flex min-h-[44px] items-center whitespace-nowrap rounded-xl px-2 font-medium lg:px-3 hover:bg-subtle ${isActive ? 'text-rose underline decoration-2 underline-offset-8' : ''}`
+                  }
+                >
+                  {/* Tablets get the short name, so the whole menu fits */}
+                  {label === 'Routine finder' ? <>Routine<span className="max-lg:sr-only">&nbsp;finder</span></> : label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div className="mx-auto hidden w-full max-w-md lg:block"><SearchBox inputRef={searchRef} /></div>
+
+        <div className="flex items-center">
+          <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search" className="grid h-11 w-11 place-items-center rounded-xl hover:bg-subtle lg:hidden">
+            <FiSearch className="h-6 w-6" aria-hidden="true" />
+          </button>
+          <button type="button" onClick={onOpenSettings} aria-label="Display settings" title="Display settings" className="hidden h-11 w-11 place-items-center rounded-xl hover:bg-subtle sm:grid md:hidden lg:grid">
+            <FiMoon className="h-6 w-6" aria-hidden="true" />
+          </button>
+          <IconLink to="/wishlist" icon={FiHeart} label="Wishlist" count={wishlistItems.length} className="hidden md:flex" />
+          <IconLink to="/cart" icon={FiShoppingBag} label="Cart" text="Cart" count={itemCount} className="max-xl:mr-1 xl:[&>span:last-child]:ml-1" />
+          <AccountMenu />
         </div>
       </div>
+
+      <Drawer open={searchOpen} onClose={() => setSearchOpen(false)} title="Search">
+        <SearchBox inline autoFocus onDone={() => setSearchOpen(false)} />
+      </Drawer>
+    </header>
+  );
+};
+
+// Phones get the main places at thumb height. Hidden while checking out, so nothing pulls attention away.
+export const BottomNav = () => {
+  const { user } = useAuth();
+  const { wishlistItems } = useWishlist();
+  const { pathname } = useLocation();
+  if (pathname === '/checkout') return null;
+
+  const tabs = [
+    ['/', 'Home', FiHome],
+    ['/products', 'Shop', FiGrid],
+    ['/routine', 'Routine', FiList],
+    ['/wishlist', 'Wishlist', FiHeart, wishlistItems.length],
+    user ? ['/profile', 'Account', FiUser] : ['/signin', 'Sign in', FiUser],
+  ];
+  return (
+    <nav aria-label="Quick links" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page pb-[env(safe-area-inset-bottom)] md:hidden">
+      <ul className="grid grid-cols-5">
+        {tabs.map(([to, label, Icon, count]) => (
+          <li key={to}>
+            <NavLink to={to} end={to === '/'} className={({ isActive }) => `flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium ${isActive ? 'text-rose' : 'text-muted'}`}>
+              {({ isActive }) => (
+                <>
+                  <span className={`grid h-7 w-12 place-items-center rounded-full ${isActive ? 'bg-rose-soft' : ''}`}><span className="relative"><Icon className="h-5 w-5" aria-hidden="true" /><Badge count={count} /></span></span>
+                  {label}
+                </>
+              )}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 };

@@ -1,33 +1,19 @@
 import api from './api';
 
+const body = (promise) => promise.then((response) => response.data);
+
 export const orderService = {
-  async createOrder(orderData) {
-    const response = await api.post('/orders', orderData);
-    return response.data;
-  },
+  createOrder: (order) => body(api.post('/orders', order)),
+  getMyOrders: () => body(api.get('/orders/myorders')),
+  getOrderById: (id) => body(api.get(`/orders/${id}`)),
+  // Card payment happens on Stripe's page. These start it, check it, or drop it for cash.
+  payByCard: (id) => body(api.post(`/orders/${id}/checkout`)),
+  confirmPayment: (id) => body(api.post(`/orders/${id}/confirm-payment`)),
+  payOnDelivery: (id) => body(api.put(`/orders/${id}/pay-on-delivery`)),
+  cancelOrder: (id) => body(api.put(`/orders/${id}/cancel`)),
 
-  async getMyOrders() {
-    const response = await api.get('/orders/myorders');
-    return response.data;
-  },
-
-  async getOrderById(id) {
-    const response = await api.get(`/orders/${id}`);
-    return response.data;
-  },
-
-  async getOrders(params = {}) {
-    const response = await api.get('/orders', { params });
-    return response.data;
-  },
-
-  async updateOrderStatus(id, status) {
-    const response = await api.put(`/orders/${id}/status`, { status });
-    return response.data;
-  },
-
-  async deleteOrder(id) {
-    const response = await api.delete(`/orders/${id}`);
-    return response.data;
-  },
+  // Admin
+  getOrders: (params = {}) => body(api.get('/orders', { params })),
+  getStats: () => body(api.get('/orders/stats')),
+  updateOrderStatus: (id, status) => body(api.put(`/orders/${id}/status`, { status })),
 };

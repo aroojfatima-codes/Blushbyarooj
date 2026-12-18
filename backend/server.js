@@ -1,81 +1,67 @@
+const path = require('path');
+// Load .env from this folder, whichever folder the server is started from
+require('dotenv').config({ path: path.join(__dirname, '.env') });
+require('colors');
+
+const fs = require('fs');
 const express = require('express');
-const dotenv = require('dotenv');
 const cors = require('cors');
 const connectDB = require('./config/db');
-const colors = require('colors');
-const path = require('path');
-const fs = require('fs');
+const errorHandler = require('./middleware/errorHandler');
+const { publicConfig: card } = require('./config/stripe');
+const { watchUnpaidOrders } = require('./utils/cardPayments');
+const { FREE_DELIVERY_FROM, DELIVERY_FEE } = require('./config/shipping');
 
-// Load env vars
-dotenv.config();
-
-// Connect to database
-connectDB();
-
-// Route files
-const authRoutes = require('./routes/authRoutes');
-const productRoutes = require('./routes/productRoutes');
-const orderRoutes = require('./routes/orderRoutes');
-
-const app = express();
-
-// Body parser
-app.use(express.json());
-
-// Enable CORS
-app.use(cors({
-  origin: 'http://localhost:3000',
-  credentials: true,
-  optionsSuccessStatus: 200
-}));
-
-// Create uploads folder if it doesn't exist
-if (!fs.existsSync('./uploads')) {
-  fs.mkdirSync('./uploads');
+if (!process.env.JWT_SECRET) {
+  console.error('JWT_SECRET is missing. Copy backend/.env.example to backend/.env and set it.'.red.bold);
+  process.exit(1);
 }
 
-// Static folder
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+connectDB();
 
-// ✅ FIX: Mount routers correctly
-app.use('/api/auth', authRoutes);
-app.use('/api/products', productRoutes);
-app.use('/api/orders', orderRoutes);
+const app = express();
+const uploads = path.join(__dirname, 'uploads');
+fs.mkdirSync(uploads, { recursive: true });
 
-// Health check route
+// CLIENT_URL can hold several addresses, separated by commas
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:3000').split(',').map((url) => url.trim());
+
+// Stripe needs the untouched body, so this comes before express.json()
+app.use('/api/stripe/webhook', require('./routes/stripeWebhook'));
+
+app.use(express.json());
+app.use(cors({ origin: allowedOrigins, credentials: true, optionsSuccessStatus: 200 }));
+app.use('/uploads', express.static(uploads));
+
+app.use('/api/auth', require('./routes/authRoutes'));
+app.use('/api/products', require('./routes/productRoutes'));
+app.use('/api/orders', require('./routes/orderRoutes'));
+app.use('/api/messages', require('./routes/messageRoutes'));
+app.use('/api/upload', require('./routes/uploadRoutes'));
+
+app.get('/api/config', (req, res) => {
+  res.json({ success: true, data: { freeDeliveryFrom: FREE_DELIVERY_FROM, deliveryFee: DELIVERY_FEE, card } });
+});
+
 app.get('/api/health', (req, res) => {
-  res.json({ 
-    success: true, 
-    message: 'Server is running',
-    timestamp: new Date().toISOString()
-  });
+  res.json({ success: true, message: 'Server is running', timestamp: new Date().toISOString() });
 });
 
-// Error handler middleware
-app.use((err, req, res, next) => {
-  console.error(err.stack.red);
-  res.status(500).json({
-    success: false,
-    message: err.message || 'Server Error'
-  });
-});
-
-// Handle 404
 app.use('*', (req, res) => {
-  res.status(404).json({
-    success: false,
-    message: 'Route not found'
-  });
+  res.status(404).json({ success: false, message: 'Route not found' });
 });
+
+// Must come after the routes
+app.use(errorHandler);
+
+watchUnpaidOrders();
 
 const PORT = process.env.PORT || 5000;
-
 const server = app.listen(PORT, () => {
   console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`.yellow.bold);
 });
 
-// Handle unhandled promise rejections
-process.on('unhandledRejection', (err, promise) => {
-  console.log(`Error: ${err.message}`.red);
+process.on('unhandledRejection', (err) => {
+  console.error(`Error: ${err.message}`.red);
   server.close(() => process.exit(1));
 });

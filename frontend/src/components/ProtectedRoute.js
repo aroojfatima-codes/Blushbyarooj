@@ -1,27 +1,12 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import LoadingSpinner from './UI/LoadingSpinner';
 
-const ProtectedRoute = ({ children }) => {
-  const { user, loading } = useAuth();
-
-  // Agar loading ho rahi hai to spinner dikhao
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <LoadingSpinner size="lg" />
-      </div>
-    );
-  }
-
-  // Agar user login nahi hai to signin page par bhejo
-  if (!user) {
-    return <Navigate to="/signin" replace />;
-  }
-
-  // Agar user login hai to children component render karo
-  return children;
+// Sends guests to sign in, then back to the page they wanted
+const ProtectedRoute = ({ children, reason }) => {
+  const { user } = useAuth();
+  const { pathname, search } = useLocation();
+  return user ? children : <Navigate to="/signin" replace state={{ from: pathname + search, reason }} />;
 };
 
 export default ProtectedRoute;

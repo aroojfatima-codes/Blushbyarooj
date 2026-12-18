@@ -1,28 +1,19 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import LoadingSpinner from './UI/LoadingSpinner';
+import ProtectedRoute from './ProtectedRoute';
+import { EmptyState } from './UI/Bits';
 
 const AdminRoute = ({ children }) => {
-  const { user, loading } = useAuth();
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <LoadingSpinner size="lg" />
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <Navigate to="/signin" replace />;
-  }
-
-  if (!user.isAdmin) {
-    return <Navigate to="/products" replace />;
-  }
-
-  return children;
+  const { isAdmin } = useAuth();
+  return (
+    <ProtectedRoute reason="Sign in with an admin account to manage the store.">
+      {isAdmin ? children : (
+        <EmptyState wholePage title="This page is for store admins" action="Back to the shop" to="/products">
+          You are signed in with a customer account. Sign out and use an admin account to manage the store.
+        </EmptyState>
+      )}
+    </ProtectedRoute>
+  );
 };
 
 export default AdminRoute;

@@ -1,26 +1,13 @@
-const admin = require('firebase-admin');
+// Google sign-in is optional. The server only checks that Google signed the token,
+// which needs the project ID and Google's public keys, not a private key.
+const { FIREBASE_PROJECT_ID } = process.env;
 
-// For Firebase Admin SDK
-const serviceAccount = {
-  type: "service_account",
-  project_id: process.env.FIREBASE_PROJECT_ID,
-  private_key_id: "your-private-key-id",
-  private_key: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-  client_email: process.env.FIREBASE_CLIENT_EMAIL,
-  client_id: "your-client-id",
-  auth_uri: "https://accounts.google.com/o/oauth2/auth",
-  token_uri: "https://oauth2.googleapis.com/token",
-  auth_provider_x509_cert_url: "https://www.googleapis.com/oauth2/v1/certs",
-  client_x509_cert_url: "your-cert-url"
-};
+let auth = null;
 
-try {
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
-  });
-  console.log('Firebase Admin initialized successfully');
-} catch (error) {
-  console.error('Firebase Admin initialization error:', error);
+if (FIREBASE_PROJECT_ID) {
+  const admin = require('firebase-admin');
+  auth = admin.initializeApp({ projectId: FIREBASE_PROJECT_ID }).auth();
+  console.log('Google sign-in is on');
 }
 
-module.exports = admin;
+module.exports = { auth };

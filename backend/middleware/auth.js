@@ -1,65 +1,28 @@
 const jwt = require('jsonwebtoken');
+const asyncHandler = require('express-async-handler');
 const User = require('../models/User');
+const httpError = require('../utils/httpError');
 
-const protect = async (req, res, next) => {
-  let token;
+const protect = asyncHandler(async (req, res, next) => {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token) throw httpError(401, 'Please sign in to continue');
 
-  if (
-    req.headers.authorization &&
-    req.headers.authorization.startsWith('Bearer')
-  ) {
-    try {
-      // Get token from header
-      token = req.headers.authorization.split(' ')[1];
-
-      // Verify token
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-      // Get user from the token
-      req.user = await User.findById(decoded.id).select('-password');
-
-      if (!req.user) {
-        return res.status(401).json({ message: 'User not found' });
-      }
-
-      next();
-    } catch (error) {
-      console.error(error);
-      return res.status(401).json({ message: 'Not authorized, token failed' });
-    }
+  let decoded;
+  try {
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    throw httpError(401, 'Your session has ended. Please sign in again');
   }
 
-  if (!token) {
-    return res.status(401).json({ message: 'Not authorized, no token' });
-  }
-};
+  req.user = await User.findById(decoded.id);
+  if (!req.user) throw httpError(401, 'This account no longer exists');
+  next();
+});
 
 const admin = (req, res, next) => {
-  if (req.user && req.user.isAdmin) {
-    next();
-  } else {
-    // Updated to match first code (403 Forbidden)
-    return res.status(403).json({ message: 'Not authorized as admin' });
-  }
+  if (req.user?.isAdmin) return next();
+  next(httpError(403, 'Only store admins can do that'));
 };
 
-// Optional auth - doesn't require token but attaches user if present
-const optionalAuth = async (req, res, next) => {
-  let token;
-
-  if (
-    req.headers.authorization &&
-    req.headers.authorization.startsWith('Bearer')
-  ) {
-    try {
-      token = req.headers.authorization.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      req.user = await User.findById(decoded.id).select('-password');
-    } catch (error) {
-      // Ignore token errors for optional auth
-    }
-  }
-  next();
-};
-
-module.exports = { protect, admin, optionalAuth };
+module.exports = { protect, admin };

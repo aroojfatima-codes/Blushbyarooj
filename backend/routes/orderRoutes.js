@@ -3,6 +3,10 @@ const router = express.Router();
 const {
   addOrderItems,
   getOrderById,
+  payForOrder,
+  confirmPayment,
+  switchToCash,
+  cancelMyOrder,
   updateOrderToPaid,
   updateOrderToDelivered,
   updateOrderStatus,
@@ -24,7 +28,11 @@ router.route('/:id')
   .get(protect, getOrderById)
   .delete(protect, admin, deleteOrder);
 
-router.put('/:id/pay', protect, updateOrderToPaid);
+router.post('/:id/checkout', protect, payForOrder);
+router.post('/:id/confirm-payment', protect, confirmPayment);
+router.put('/:id/pay-on-delivery', protect, switchToCash);
+router.put('/:id/cancel', protect, cancelMyOrder);
+router.put('/:id/pay', protect, admin, updateOrderToPaid);
 router.put('/:id/deliver', protect, admin, updateOrderToDelivered);
 router.put('/:id/status', protect, admin, updateOrderStatus);
 

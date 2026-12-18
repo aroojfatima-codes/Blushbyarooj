@@ -1,55 +1,54 @@
-import React from 'react';
+import React, { forwardRef } from 'react';
+import { Link } from 'react-router-dom';
 
-const Button = ({ 
-  children, 
-  type = 'button', 
-  variant = 'primary', 
-  size = 'md',
-  onClick, 
-  disabled = false,
-  fullWidth = false,
-  className = '',
-  ...props 
-}) => {
-  
-  // Variant styles
-  const variants = {
-    primary: 'bg-blue-600 text-white hover:bg-blue-700 focus:ring-blue-500',
-    secondary: 'bg-gray-200 text-gray-800 hover:bg-gray-300 focus:ring-gray-500',
-    success: 'bg-green-600 text-white hover:bg-green-700 focus:ring-green-500',
-    danger: 'bg-red-600 text-white hover:bg-red-700 focus:ring-red-500',
-    warning: 'bg-yellow-500 text-white hover:bg-yellow-600 focus:ring-yellow-500',
-    outline: 'border-2 border-blue-600 text-blue-600 hover:bg-blue-50 focus:ring-blue-500'
-  };
+const VARIANTS = {
+  primary: 'bg-rose text-rose-on hover:bg-rose-strong',
+  secondary: 'border border-field bg-surface text-ink hover:border-ink hover:bg-subtle',
+  quiet: 'text-ink hover:bg-subtle',
+  danger: 'border border-danger bg-surface text-danger hover:bg-danger-soft',
+  dangerSolid: 'bg-danger text-page hover:opacity-90',
+};
 
-  // Size styles
-  const sizes = {
-    sm: 'px-3 py-1.5 text-sm',
-    md: 'px-4 py-2 text-base',
-    lg: 'px-6 py-3 text-lg'
-  };
+const SIZES = {
+  sm: 'min-h-[40px] px-3.5 py-2 text-sm',
+  md: 'min-h-[48px] px-5 py-2.5 text-base',
+  lg: 'min-h-[54px] px-7 py-3 text-base sm:text-lg',
+};
 
+export const Spinner = ({ className = 'h-5 w-5' }) => (
+  <svg viewBox="0 0 24 24" className={`animate-spin ${className}`} aria-hidden="true">
+    <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="3" opacity=".25" />
+    <path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+  </svg>
+);
+
+// The one button in the app. Pass `to` and it becomes a link that looks the same.
+const Button = forwardRef(function Button(
+  { variant = 'primary', size = 'md', to, loading, loadingText, icon: Icon, full, className = '', children, disabled, ...props },
+  ref
+) {
+  const classes = `inline-flex select-none items-center justify-center gap-2 rounded-xl text-center font-semibold leading-tight transition-colors
+    aria-disabled:cursor-not-allowed aria-disabled:opacity-60 disabled:cursor-not-allowed disabled:opacity-50
+    ${VARIANTS[variant]} ${SIZES[size]} ${full ? 'w-full' : ''} ${className}`;
+  const content = (
+    <>
+      {loading ? <Spinner /> : Icon && <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />}
+      {loading && loadingText ? loadingText : children}
+    </>
+  );
+
+  if (to) {
+    return (
+      <Link ref={ref} to={to} className={classes} {...props}>
+        {content}
+      </Link>
+    );
+  }
   return (
-    <button
-      type={type}
-      onClick={onClick}
-      disabled={disabled}
-      className={`
-        ${variants[variant]} 
-        ${sizes[size]} 
-        ${fullWidth ? 'w-full' : ''}
-        font-semibold rounded-lg 
-        transition-all duration-200 
-        transform hover:scale-105 
-        focus:outline-none focus:ring-2 focus:ring-offset-2
-        disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100
-        ${className}
-      `}
-      {...props}
-    >
-      {children}
+    <button ref={ref} type="button" className={classes} disabled={disabled} aria-disabled={loading || undefined} aria-busy={loading || undefined} {...props}>
+      {content}
     </button>
   );
-};
+});
 
 export default Button;

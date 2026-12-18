@@ -1,132 +1,44 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { 
-  FiFacebook, 
-  FiTwitter, 
-  FiInstagram, 
-  FiMail,
-  FiPhone,
-  FiMapPin 
-} from 'react-icons/fi';
+import { FiMail, FiMapPin, FiPhone } from 'react-icons/fi';
+import { STORE } from '../../utils/constants';
+import Logo from './Logo';
 
-const Footer = () => {
-  return (
-    <footer className="bg-gray-900 text-white mt-auto">
-      <div className="container mx-auto px-4 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-          {/* About Section */}
- <div className="flex space-x-4">
-  <a 
-    href="https://facebook.com" 
-    target="_blank" 
-    rel="noopener noreferrer"
-    className="text-gray-400 hover:text-white transition-colors"
-    aria-label="Facebook"
-  >
-    <FiFacebook size={20} />
-  </a>
-  <a 
-    href="https://twitter.com" 
-    target="_blank" 
-    rel="noopener noreferrer"
-    className="text-gray-400 hover:text-white transition-colors"
-    aria-label="Twitter"
-  >
-    <FiTwitter size={20} />
-  </a>
-  <a 
-    href="https://instagram.com" 
-    target="_blank" 
-    rel="noopener noreferrer"
-    className="text-gray-400 hover:text-white transition-colors"
-    aria-label="Instagram"
-  >
-    <FiInstagram size={20} />
-  </a>
-</div>
-          
-          {/* Quick Links */}
-          <div>
-            <h3 className="text-xl font-bold mb-4">Quick Links</h3>
-            <ul className="space-y-2">
-              <li>
-                <Link to="/" className="text-gray-400 hover:text-white transition-colors">
-                  Home
-                </Link>
-              </li>
-              <li>
-                <Link to="/products" className="text-gray-400 hover:text-white transition-colors">
-                  Products
-                </Link>
-              </li>
-               
-              <li>
-    <Link to="/about" className="text-gray-400 hover:text-white transition-colors">
-      About Us
-    </Link>
-  </li>
-  <li>
-    <Link to="/contact" className="text-gray-400 hover:text-white transition-colors">
-      Contact
-    </Link>
-  </li>
-            </ul>
-          </div>
-          
-          {/* Customer Service */}
-          <div>
-            <h3 className="text-xl font-bold mb-4">Customer Service</h3>
-            <ul className="space-y-2">
-              <li>
-                <Link to="/faq" className="text-gray-400 hover:text-white transition-colors">
-                  FAQ
-                </Link>
-              </li>
-              <li>
-                <Link to="/shipping" className="text-gray-400 hover:text-white transition-colors">
-                  Shipping Info
-                </Link>
-              </li>
-              <li>
-                <Link to="/returns" className="text-gray-400 hover:text-white transition-colors">
-                  Returns
-                </Link>
-              </li>
-              <li>
-                <Link to="/privacy" className="text-gray-400 hover:text-white transition-colors">
-                  Privacy Policy
-                </Link>
-              </li>
-            </ul>
-          </div>
-          
-          {/* Contact Info */}
-          <div>
-            <h3 className="text-xl font-bold mb-4">Contact Us</h3>
-            <ul className="space-y-3">
-              <li className="flex items-center space-x-3 text-gray-400">
-                <FiMapPin />
-                <span>123 Main Street, City, Country</span>
-              </li>
-              <li className="flex items-center space-x-3 text-gray-400">
-                <FiPhone />
-                <span>+1 234 567 890</span>
-              </li>
-              <li className="flex items-center space-x-3 text-gray-400">
-                <FiMail />
-                <span>support@Arooj Brand.com</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-        
-        {/* Copyright */}
-        <div className="border-t border-gray-800 mt-8 pt-8 text-center text-gray-400">
-          <p>&copy; {new Date().getFullYear()} Arooj Brand. All rights reserved.</p>
-        </div>
+const GROUPS = [
+  ['Shop', [['/products', 'All products'], ['/routine', 'Routine finder'], ['/products?onSale=true', 'Offers'], ['/products?isNewArrival=true', 'New in']]],
+  ['Help', [['/help#delivery', 'Delivery'], ['/help#returns', 'Returns'], ['/help', 'All questions'], ['/contact', 'Contact us']]],
+  ['About', [['/about', 'Our story'], ['/help#privacy', 'Privacy']]],
+];
+
+const Footer = ({ onOpenSettings }) => (
+  <footer className="mt-16 border-t border-line bg-subtle pb-40 md:pb-0">
+    <div className="wrap grid gap-10 py-12 lg:grid-cols-[1.3fr_2fr]">
+      <div>
+        <Logo />
+        <address className="mt-5 space-y-1 not-italic">
+          <a className="flex min-h-[44px] items-center gap-3 hover:text-rose hover:underline" href={`tel:${STORE.phone.replace(/\s/g, '')}`}><FiPhone aria-hidden="true" /> {STORE.phone}</a>
+          <a className="flex min-h-[44px] items-center gap-3 hover:text-rose hover:underline" href={`mailto:${STORE.email}`}><FiMail aria-hidden="true" /> {STORE.email}</a>
+          <p className="flex min-h-[44px] items-center gap-3"><FiMapPin className="shrink-0" aria-hidden="true" /> {STORE.address}</p>
+        </address>
       </div>
-    </footer>
-  );
-};
+      <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+        {GROUPS.map(([title, links]) => (
+          <nav key={title} aria-label={title}>
+            <h2 className="mb-1 font-semibold">{title}</h2>
+            <ul>
+              {links.map(([to, label]) => (
+                <li key={to}><Link to={to} className="inline-flex min-h-[40px] items-center text-muted hover:text-rose hover:underline">{label}</Link></li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+    </div>
+    <div className="wrap flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line py-4 text-sm text-muted">
+      <p>© {new Date().getFullYear()} {STORE.name}</p>
+      <button type="button" onClick={onOpenSettings} className="min-h-[44px] font-medium text-ink underline underline-offset-4 hover:text-rose">Dark mode and text size</button>
+    </div>
+  </footer>
+);
 
 export default Footer;
