@@ -5,7 +5,7 @@ import { productService } from '../../services/productService';
 import { recentSearches } from '../../hooks/useRecent';
 import { formatPrice } from '../../utils/helpers';
 import { STEPS } from '../../utils/routine';
-import ProductImage, { tintOf } from '../UI/ProductImage';
+import ProductImage, { tintFor } from '../UI/ProductImage';
 import { Spinner } from '../UI/Button';
 
 const IDEAS = ['sunscreen', 'rosewater', 'dry', 'hair oil'];
@@ -166,7 +166,7 @@ const SearchBox = ({ onDone, inline, inputRef, autoFocus }) => {
                 {o.step && <><span className={`grid h-7 w-7 place-items-center rounded-lg text-sm font-semibold ${o.step.block}`}>{o.step.number}</span>All “{o.step.label}” products</>}
                 {o.product && (
                   <>
-                    <span className={`h-12 w-10 shrink-0 overflow-hidden rounded-lg ${tintOf(o.product.category)}`}><ProductImage src={o.product.image} className="h-full w-full" /></span>
+                    <span className={`h-12 w-10 shrink-0 overflow-hidden rounded-lg ${tintFor(o.product)}`}><ProductImage src={o.product.image} className="h-full w-full" /></span>
                     <span className="min-w-0 flex-1"><span className="block truncate">{o.product.title}</span><span className="block text-sm text-muted">{o.product.brand}</span></span>
                     <span className="shrink-0 text-sm font-semibold tabular-nums">{formatPrice(o.product.price)}</span>
                   </>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { imageUrl } from '../../utils/helpers';
+import { stepOf } from '../../utils/routine';
 
 // Falls back to a plain bottle when a link is broken, so a card never shows a torn image
 const ProductImage = ({ src, alt = '', className = '', eager }) => {
@@ -21,7 +22,10 @@ const ProductImage = ({ src, alt = '', className = '', eager }) => {
   );
 };
 
-// A soft backing colour that also hints at the kind of product
+// A soft backing colour. Skincare takes the colour of its routine step, so the steps are easy to spot.
+const TINTS = ['', 'bg-tint-1', 'bg-tint-2', 'bg-tint-3', 'bg-tint-4', 'bg-tint-5'];
+export const tintFor = (product) => TINTS[stepOf(product)?.number] || tintOf(product.category);
+
 export const tintOf = (category) =>
   ['Hair Care', 'Body Care', 'Bath & Shower', "Men's Grooming"].includes(category) ? 'bg-pista' : 'bg-rose-soft';
 

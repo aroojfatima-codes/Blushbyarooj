@@ -182,7 +182,7 @@ const Products = () => {
         </aside>
 
         <div className="min-w-0">
-          <div className="sticky top-16 z-20 -mx-4 flex items-center gap-3 border-b border-line bg-page px-4 py-2.5 sm:mx-0 sm:px-0 lg:static lg:border-0 lg:pb-3 lg:pt-0">
+          <div className="sticky top-16 z-20 -mx-4 flex items-center gap-3 border-b border-line bg-page/90 px-4 py-2.5 backdrop-blur-lg lg:bg-transparent lg:backdrop-blur-none sm:mx-0 sm:px-0 lg:static lg:border-0 lg:pb-3 lg:pt-0">
             <Button variant="secondary" size="sm" icon={FiSliders} onClick={() => setOpen(true)} className="min-h-[44px] lg:hidden">
               Filters{chips.length > 0 && ` (${chips.length})`}
             </Button>
@@ -195,11 +195,23 @@ const Products = () => {
             </label>
           </div>
 
+          {/* One tap to any step, without opening the filters */}
+          <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 lg:hidden" role="group" aria-label="Routine step">
+            {[{ key: '', label: 'All' }, ...STEPS].map((s) => {
+              const on = (step?.key || '') === s.key;
+              return (
+                <button key={s.key} type="button" aria-pressed={on} onClick={() => change({ step: s.key })} className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full px-4 font-medium transition-colors ${on ? 'bg-ink text-page' : 'bg-subtle hover:bg-line'}`}>
+                  {s.number && <span aria-hidden="true" className={`-ml-1.5 grid h-6 w-6 place-items-center rounded-full text-xs font-semibold ${s.block}`}>{s.number}</span>}{s.label}
+                </button>
+              );
+            })}
+          </div>
+
           {chips.length > 0 && (
             <ul aria-label="Active filters" className="flex flex-wrap items-center gap-2 py-3">
               {chips.map((chip) => (
                 <li key={chip.key}>
-                  <button type="button" onClick={chip.remove} aria-label={`Remove filter ${chip.label}`} className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-rose-soft px-3 text-sm font-medium hover:bg-line">
+                  <button type="button" onClick={chip.remove} aria-label={`Remove filter ${chip.label}`} className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-rose-soft px-4 text-sm font-medium hover:bg-line">
                     {chip.label} <FiX aria-hidden="true" />
                   </button>
                 </li>
@@ -234,7 +246,7 @@ const Products = () => {
         open={open}
         onClose={() => setOpen(false)}
         title="Filters"
-        side="left"
+        side="bottom"
         footer={
           <>
             <Button variant="secondary" onClick={clear} disabled={!chips.length}>Clear</Button>

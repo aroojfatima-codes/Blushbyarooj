@@ -15,12 +15,12 @@ import Alert, { LoadError } from '../components/UI/Alert';
 import Button from '../components/UI/Button';
 import { Drawer, useConfirm } from '../components/UI/Dialog';
 import { SelectField, TextArea, TextField } from '../components/UI/Field';
-import ProductImage, { tintOf } from '../components/UI/ProductImage';
+import ProductImage, { tintFor } from '../components/UI/ProductImage';
 import { StatusBadge, StockNote } from '../components/UI/Bits';
 
 const TABS = [['overview', 'Overview'], ['products', 'Products'], ['orders', 'Orders'], ['messages', 'Messages']];
 const Rows = ({ n = 5 }) => <div role="status" className="space-y-3">{Array.from({ length: n }, (_, i) => <div key={i} className="skeleton h-20 !rounded-xl" />)}<span className="sr-only">Loading</span></div>;
-const Thumb = ({ product }) => <span className={`h-16 w-[3.25rem] shrink-0 overflow-hidden rounded-lg ${tintOf(product.category)}`}><ProductImage src={product.image} className="h-full w-full" /></span>;
+const Thumb = ({ product }) => <span className={`h-16 w-[3.25rem] shrink-0 overflow-hidden rounded-lg ${tintFor(product)}`}><ProductImage src={product.image} className="h-full w-full" /></span>;
 
 const Overview = ({ open }) => {
   const { data, error, reload } = useAsync(() => orderService.getStats().then((r) => r.data), []);

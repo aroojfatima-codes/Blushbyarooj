@@ -9,13 +9,14 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import { cardCharge, formatCharge, formatPrice, readStore, writeStore } from '../utils/helpers';
 import { STORE } from '../utils/constants';
 import { leaving } from '../utils/leaving';
-import { address as rules, normalisePhone, validate } from '../utils/validators';
+import { address as addressRules, email, normalisePhone, validate } from '../utils/validators';
 import Button from '../components/UI/Button';
 import Alert from '../components/UI/Alert';
-import ProductImage, { tintOf } from '../components/UI/ProductImage';
+import ProductImage, { tintFor } from '../components/UI/ProductImage';
 import AddressFields from '../components/Cart/AddressFields';
 import { Totals } from '../components/Cart/CartSummary';
 
+const rules = { ...addressRules, email };
 const FIELDS = Object.keys(rules);
 const pick = (from = {}) => Object.fromEntries(FIELDS.map((k) => [k, from[k] || '']));
 
@@ -37,7 +38,7 @@ const Items = ({ items }) => (
   <ul className="space-y-3">
     {items.map((i) => (
       <li key={i._id} className="flex items-center gap-3">
-        <span className={`h-16 w-14 shrink-0 overflow-hidden rounded-lg ${tintOf(i.category)}`}><ProductImage src={i.image} className="h-full w-full" /></span>
+        <span className={`h-16 w-14 shrink-0 overflow-hidden rounded-lg ${tintFor(i)}`}><ProductImage src={i.image} className="h-full w-full" /></span>
         <span className="min-w-0 flex-1 leading-snug"><span className="block">{i.title}</span><span className="text-sm text-muted">Quantity {i.quantity}</span></span>
         <span className="shrink-0 font-medium tabular-nums">{formatPrice(i.price * i.quantity)}</span>
       </li>
@@ -71,7 +72,8 @@ const Checkout = () => {
   // Start from an unfinished draft, then the saved address, then what we know about the person
   const [initial] = useState(() => {
     const saved = pick(user.address);
-    return readStore(draftKey, null, window.sessionStorage) || { ...saved, fullName: saved.fullName || user.name, phone: saved.phone || user.phone || '' };
+    const known = { ...saved, fullName: saved.fullName || user.name, phone: saved.phone || user.phone || '', email: saved.email || user.email };
+    return { ...known, ...readStore(draftKey, {}, window.sessionStorage) };
   });
   const [stage, setStage] = useState(() => (user.address?.street && !Object.keys(validate(initial, rules)).length ? 2 : 1));
   const [remember, setRemember] = useState(true);
@@ -93,7 +95,7 @@ const Checkout = () => {
   if (!cartItems.length && !placed.current) return <Navigate to="/cart" replace />;
 
   const toReview = submit(async (address) => {
-    setValues({ ...address, phone: normalisePhone(address.phone), street: address.street.trim(), city: address.city.trim() });
+    setValues({ ...address, phone: normalisePhone(address.phone), street: address.street.trim(), city: address.city.trim(), email: address.email.trim() });
     moveTo(2);
   });
 
@@ -122,7 +124,7 @@ const Checkout = () => {
       <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_23rem] lg:gap-14">
         {stage === 1 ? (
           <form ref={formRef} onSubmit={toReview} noValidate>
-            <AddressFields field={field} />
+            <AddressFields field={field} withEmail />
             <label className="mt-5 flex min-h-[44px] cursor-pointer items-center gap-3">
               <input type="checkbox" className="check" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Save this address for next time
             </label>
@@ -139,7 +141,8 @@ const Checkout = () => {
                 <button type="button" className="link -my-2 min-h-[44px] px-2" onClick={() => moveTo(1)}>Change<span className="sr-only"> delivery address</span></button>
               </div>
               <address className="mt-1 not-italic">{values.fullName}, {values.phone}<br />{values.street}<br />{values.city} {values.zipCode}, {values.state}</address>
-              <p className="mt-2 text-muted">Arrives in {STORE.deliveryTime}.</p>
+              <p className="mt-2 break-words">Order emails go to <span className="font-medium">{values.email}</span></p>
+              <p className="mt-1 text-muted">Arrives in {STORE.deliveryTime}.</p>
             </section>
             {card.enabled ? (
               <PaymentChoice
