@@ -1,0 +1,45 @@
+# Roojiee AI with the demo shop on PostgreSQL. Secrets come from your shell or from .env, never from this file.
+#   docker compose up --build -d
+#   docker compose run --rm roojiee node dist/scripts/seed.js
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: roojiee
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U roojiee -d shop"]
+      interval: 5s
+      retries: 12
+
+  migrate:
+    build: .
+    command: ["node", "dist/scripts/migrate.js"]
+    environment: &settings
+      NODE_ENV: production
+      PROFILE: demo
+      DATABASE_URL: postgres://roojiee:${POSTGRES_PASSWORD}@postgres:5432/shop
+      SERVICE_DATABASE_URL: postgres://roojiee:${POSTGRES_PASSWORD}@postgres:5432/shop
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env, 32 characters or more}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODELS: ${GROQ_MODELS:-llama-3.3-70b-versatile,openai/gpt-oss-120b,openai/gpt-oss-20b}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  roojiee:
+    build: .
+    restart: unless-stopped
+    environment: *settings
+    ports: ["5050:5050"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  postgres-data:
