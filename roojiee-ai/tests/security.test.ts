@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process';
+import fs from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
@@ -221,8 +221,16 @@ describe('Groq client', () => {
 describe('secrets', () => {
   test('none are written in the code', () => {
     const root = path.join(__dirname, '..');
-    const found = execSync('grep -rnE "gsk_[A-Za-z0-9]{20,}|sk_(live|test)_[A-Za-z0-9]{10,}" src tests docs README.md .env.example docker-compose.yml Dockerfile 2>/dev/null || true', { cwd: root }).toString();
-    expect(found).toBe('');
+    const pattern = /gsk_[A-Za-z0-9]{20,}|sk_(live|test)_[A-Za-z0-9]{10,}/;
+    const files: string[] = [];
+    const walk = (rel: string) => {
+      const full = path.join(root, rel);
+      if (!fs.existsSync(full)) return;
+      if (fs.statSync(full).isDirectory()) for (const name of fs.readdirSync(full)) walk(path.join(rel, name));
+      else files.push(full);
+    };
+    ['src', 'tests', 'docs', 'README.md', '.env.example', 'docker-compose.yml', 'Dockerfile'].forEach(walk);
+    expect(files.filter((file) => pattern.test(fs.readFileSync(file, 'utf8')))).toEqual([]);
   });
   test('the service refuses to start with a weak setup, and the message has no values in it', () => {
     expect(() => loadEnv({ NODE_ENV: 'test', JWT_SECRET: 'hunter2' })).toThrow(/JWT_SECRET/);
