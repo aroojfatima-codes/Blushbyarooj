@@ -3,14 +3,16 @@
   "version": "1.0.0",
   "description": "Full-stack E-commerce website with MERN stack",
   "scripts": {
-    "start": "concurrently \"npm run server\" \"npm run client\"",
+    "start": "concurrently -n shop,web,ai \"npm run server\" \"npm run client\" \"npm run ai\"",
     "server": "cd backend && npm run dev",
     "client": "cd frontend && npm start",
     "server-install": "cd backend && npm install",
     "client-install": "cd frontend && npm install",
-    "install-all": "npm run server-install && npm run client-install",
-    "dev": "concurrently \"npm run server\" \"npm run client\"",
-    "seed": "cd backend && npm run seed"
+    "install-all": "npm run server-install && npm run client-install && npm run ai-install",
+    "dev": "concurrently -n shop,web,ai \"npm run server\" \"npm run client\" \"npm run ai\"",
+    "seed": "cd backend && npm run seed",
+    "ai": "cd roojiee-ai && npm run dev",
+    "ai-install": "cd roojiee-ai && npm install"
   },
   "keywords": [
     "ecommerce",

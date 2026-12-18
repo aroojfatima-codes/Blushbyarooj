@@ -8,9 +8,9 @@ You need [Node.js 20+](https://nodejs.org) and MongoDB, either [installed locall
 
 ```bash
 npm install            # in this folder
-npm run install-all    # backend and frontend packages
+npm run install-all    # backend, frontend and Roojiee AI packages
 npm run seed           # demo products and the admin account
-npm run dev            # starts both
+npm run dev            # starts all three
 ```
 
 Open http://localhost:3000. The admin email and password are `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `backend/.env`. Sign in with them, then open **Manage store** from the account menu.
@@ -27,10 +27,16 @@ Open http://localhost:3000. The admin email and password are `ADMIN_EMAIL` and `
 | `backend/.env` | `JWT_SECRET` | Yes. Any long random text |
 | `backend/.env` | `STRIPE_*`, `PKR_PER_USD` | Only for card payments. Without a key, the shop offers cash on delivery |
 | `backend/.env` | `FIREBASE_PROJECT_ID` | Only for Google sign-in. No private key is needed |
-| `backend/.env` | `SMTP_*`, `EMAIL_FROM`, `ORDER_NOTIFICATION_EMAIL` | Only for emails. Without it, no order emails are sent and the password reset link is printed in the backend terminal. New-order alerts go to `ORDER_NOTIFICATION_EMAIL` (defaults to `SMTP_USER`) |
+| `backend/.env` | `SMTP_*`, `EMAIL_FROM`, `ORDER_NOTIFICATION_EMAIL` | Only for emails. Without it, no order emails are sent and the password reset link is printed in the backend terminal. New-order alerts and contact form messages go to `ORDER_NOTIFICATION_EMAIL` (defaults to `SMTP_USER`) |
 | `backend/.env` | `CLOUDINARY_*` | Only for cloud images. Without it, uploads are saved in `backend/uploads` |
 | `frontend/.env` | `REACT_APP_API_URL` | Yes. The backend address, ending in `/api` |
+| `frontend/.env` | `REACT_APP_AI_URL` | Only for the chat. The address of Roojiee AI |
+| `roojiee-ai/.env` | `GROQ_API_KEY` | Only for the chat |
 | `frontend/.env` | `REACT_APP_FIREBASE_*` | Only for Google sign-in. The button is hidden until these are set |
+
+## Roojiee AI
+
+The chat button on every page. It needs a key from [Groq](https://console.groq.com/keys) in `roojiee-ai/.env`. Without one, the shop works as before and the chat says that it is not set up. Setup, permissions, security and tests are in [roojiee-ai/README.md](roojiee-ai/README.md).
 
 ## Card payments
 
@@ -71,6 +77,8 @@ It uses the Firebase project `blush-by-arooj`. Only Authentication is used: acco
 | You change the status to Delivered | Your order was delivered |
 | An order is cancelled | Your order was cancelled, with the refund amount if it was paid by card |
 
+Emails go to the address in the **Email** box at checkout. It starts with the customer's account email, and they can change it.
+
 When the backend starts, it prints `Email is on`, or the reason email is not working. If sending fails, the order still goes through and the reason is printed in the terminal. The wording is in `backend/utils/orderEmails.js`.
 
 ## Put it online at blushby.arooj.dev
@@ -93,6 +101,7 @@ Keep the `.env` files on your own computer set to `localhost`.
 | Delivery price and free delivery limit | `backend/config/shipping.js` |
 | Colours, light and dark | `frontend/src/styles/index.css` |
 | The five routine steps | `frontend/src/utils/routine.js` |
+| The staircase and the daily routine | `frontend/src/components/Routine/` |
 | Help answers | `frontend/src/pages/Help.js` |
 | Demo products | `backend/scripts/sampleProducts.js` |
 

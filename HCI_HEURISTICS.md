@@ -2,7 +2,7 @@
 
 | # | Heuristic | Problem in the first version | What it does now | See it |
 |---|---|---|---|---|
-| 1 | Visibility of system status | Pages showed one spinner. Failed loads showed nothing | Loading outlines, cart count, checkout steps, order timeline, "Only 3 left", offline bar | Order page, cart |
+| 1 | Visibility of system status | Pages showed one spinner. Failed loads showed nothing | Loading outlines, cart count, checkout steps, order staircase, daily routine you tick off, "Only 3 left", offline bar | Order page, cart |
 | 2 | Match with the real world | Dollar prices for cash on delivery in Pakistan. "State" and "ZIP" | Rupees, provinces, 0300 numbers. Skin types described by how skin feels | Routine finder, checkout |
 | 3 | User control and freedom | No undo. Orders could not be cancelled. Back lost filters | Undo after every removal, cancel until shipped, Back undoes a filter, Escape closes any window | Cart, shop |
 | 4 | Consistency and standards | Pink home page, blue shop, green checkout. Two different menus | One set of colours, one button, one form field, one menu on every page | Every page |
@@ -17,7 +17,7 @@
 
 | Screen | Layout |
 |---|---|
-| Phone, from 320 px | Bottom menu within thumb reach, two products per row, filters in a drawer, buy button always visible |
+| Phone, from 320 px | Floating bottom menu within thumb reach, step buttons above the products, filters in a bottom sheet, buy button always visible |
 | Tablet, from 768 px | Full menu, three products per row, product picture beside its details |
 | Computer, from 1024 px | Search always open, filters beside the products, summary stays in view while scrolling |
 
