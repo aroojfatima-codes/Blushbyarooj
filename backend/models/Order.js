@@ -36,6 +36,7 @@ const orderSchema = new mongoose.Schema({
   shippingAddress: {
     fullName: String,
     phone: String,
+    email: String, // where order emails go
     street: {
       type: String,
       required: true
