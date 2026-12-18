@@ -78,12 +78,69 @@ const build = (order, kind, name) => {
   };
 };
 
+// Where the shop itself gets told about new orders. Falls back to the mailbox that sends the emails.
+const storeAddresses = () =>
+  (process.env.ORDER_NOTIFICATION_EMAIL || process.env.SMTP_USER || '')
+    .split(',')
+    .map((address) => address.trim())
+    .filter(Boolean);
+
+const buildStore = (order, user) => {
+  const number = String(order._id).slice(-8).toUpperCase();
+  const a = order.shippingAddress;
+  const items = order.orderItems.map((i) => [`${i.qty} x ${i.name}`, rupees(i.price * i.qty)]);
+  const delivery = order.shippingPrice ? rupees(order.shippingPrice) : 'Free';
+  const payment = order.paymentMethod === 'Card' ? `Card (${order.isPaid ? 'paid' : 'not paid'})` : 'Cash on delivery';
+  const address = [a.fullName, a.street, `${a.city} ${a.zipCode}, ${a.state}`].filter(Boolean);
+  const customer = user ? `${user.name} <${user.email}>` : a.fullName;
+  const url = `${site()}/admin`;
+
+  return {
+    subject: `New order ${number} - ${rupees(order.totalPrice)}`,
+    text: [
+      `New order ${number}`,
+      `Placed: ${new Date(order.createdAt).toLocaleString('en-PK')}`,
+      `Customer: ${customer}`,
+      `Phone: ${a.phone}`,
+      `Payment: ${payment}`,
+      '',
+      ...items.map(([l, v]) => `${l}: ${v}`),
+      `Delivery: ${delivery}`,
+      `Total: ${rupees(order.totalPrice)}`,
+      '',
+      'Deliver to:',
+      ...address,
+      '',
+      `Open the admin panel: ${url}`,
+    ].join('\n'),
+    html: layout({
+      title: 'New order',
+      message: `Order ${number} came in. Customer: ${customer}.`,
+      button: { url, label: 'Open the admin panel' },
+      body: `<p style="margin:0 0 4px;font-weight:bold;">Order ${number}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eadbe3;border-bottom:1px solid #eadbe3;margin-bottom:20px;">${row('Placed', new Date(order.createdAt).toLocaleString('en-PK'))}${row('Customer', customer)}${row('Phone', a.phone || '-')}${row('Payment', payment)}${items.map(([l, v]) => row(l, v)).join('')}${row('Delivery', delivery)}${row('Total', rupees(order.totalPrice), true)}</table>
+<p style="margin:0 0 24px;"><strong>Deliver to</strong><br>${address.map(escapeHtml).join('<br>')}</p>`,
+    }),
+  };
+};
+
+const emailStore = async (order, user) => {
+  const to = storeAddresses();
+  if (!emailIsConfigured || !to.length) return;
+  try {
+    await sendEmail({ to: to.join(','), ...buildStore(order, user) });
+  } catch (error) {
+    console.error(`Store email for order ${order._id} was not sent: ${error.message}`);
+  }
+};
+
 // kind: 'confirmed', 'Shipped', 'Delivered' or 'Cancelled'. Other updates send nothing.
 const emailCustomer = async (order, kind) => {
   if (!emailIsConfigured || !CONTENT[kind]) return;
   try {
     const user = await User.findById(order.user?._id || order.user);
     if (user) await sendEmail({ to: user.email, ...build(order, kind, user.name.split(' ')[0]) });
+    if (kind === 'confirmed') await emailStore(order, user);
   } catch (error) {
     console.error(`Email "${kind}" for order ${order._id} was not sent: ${error.message}`);
   }
