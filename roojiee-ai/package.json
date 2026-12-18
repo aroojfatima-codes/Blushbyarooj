@@ -17,7 +17,7 @@
     "link": "tsx src/scripts/link.ts",
     "token": "tsx src/scripts/token.ts",
     "audit:verify": "tsx src/scripts/verify-audit.ts",
-    "test": "jest",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:idor": "jest tests/idor.test.ts --verbose",
     "evidence": "tsx tests/evidence.ts"
   },
