@@ -71,11 +71,11 @@ export const StatusBadge = ({ status, unpaid }) => (
   <span className={`inline-flex shrink-0 items-center rounded-lg px-2.5 py-1 text-sm font-semibold ${STATUS[status]}`}>{unpaid ? 'Not paid yet' : status}</span>
 );
 
-export const QuantityStepper = ({ value, max, onChange, onRemove, label, full }) => {
+export const QuantityStepper = ({ value, max, onChange, onRemove, label, full, filled }) => {
   const removes = value <= 1 && onRemove;
-  const button = 'grid h-full w-11 shrink-0 place-items-center rounded-[10px] hover:bg-subtle disabled:cursor-not-allowed disabled:text-muted/60 disabled:hover:bg-transparent';
+  const button = `grid h-full w-11 shrink-0 place-items-center rounded-full disabled:cursor-not-allowed ${filled ? 'hover:bg-rose-strong disabled:opacity-50' : 'hover:bg-subtle disabled:text-muted/60 disabled:hover:bg-transparent'}`;
   return (
-    <div role="group" aria-label={`Quantity of ${label}`} className={`inline-flex h-11 items-center justify-between rounded-xl border border-field bg-surface ${full ? 'w-full' : ''}`}>
+    <div role="group" aria-label={`Quantity of ${label}`} className={`inline-flex h-11 items-center justify-between rounded-full ${filled ? 'bg-rose text-rose-on shadow-lg' : 'border border-field bg-surface'} ${full ? 'w-full' : ''}`}>
       <button
         type="button"
         className={button}
@@ -85,7 +85,7 @@ export const QuantityStepper = ({ value, max, onChange, onRemove, label, full })
       >
         {removes ? <FiTrash2 aria-hidden="true" /> : <FiMinus aria-hidden="true" />}
       </button>
-      <span className="min-w-[2rem] text-center font-semibold tabular-nums" aria-live="polite">{value}</span>
+      <span className={`${filled ? 'min-w-[1.25rem]' : 'min-w-[2rem]'} text-center font-semibold tabular-nums`} aria-live="polite">{value}</span>
       <button type="button" className={button} disabled={value >= max} onClick={() => onChange(value + 1)} aria-label={value >= max ? 'No more in stock' : 'One more'}>
         <FiPlus aria-hidden="true" />
       </button>

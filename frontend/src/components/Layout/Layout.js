@@ -5,6 +5,7 @@ import { useSettings } from '../../context/SettingsContext';
 import Footer from './Footer';
 import Navbar, { BottomNav } from './Navbar';
 import SettingsDialog from './SettingsDialog';
+import RoojieeChat from '../Chat/RoojieeChat';
 
 const OfflineBar = () => {
   const [offline, setOffline] = useState(!navigator.onLine);
@@ -80,6 +81,7 @@ const Layout = ({ children }) => {
       <main id="main" ref={main} tabIndex={-1} className="flex-1">{children}</main>
       <Footer onOpenSettings={() => setSettingsOpen(true)} />
       <BottomNav />
+      <RoojieeChat />
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );

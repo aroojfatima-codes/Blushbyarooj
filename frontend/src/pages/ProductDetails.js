@@ -15,7 +15,7 @@ import { STEPS, stepOf } from '../utils/routine';
 import Button from '../components/UI/Button';
 import Alert, { LoadError } from '../components/UI/Alert';
 import { TextArea } from '../components/UI/Field';
-import ProductImage, { tintOf } from '../components/UI/ProductImage';
+import ProductImage, { tintFor } from '../components/UI/ProductImage';
 import { Breadcrumbs, EmptyState, Price, QuantityStepper, Stars, StockNote } from '../components/UI/Bits';
 import { ProductGrid, WishlistButton } from '../components/UI/ProductCard';
 
@@ -151,6 +151,7 @@ const ProductDetails = () => {
   const inCart = quantityOf(id);
   const room = product.countInStock - inCart;
   const discount = discountOf(product);
+  const step = stepOf(product);
   const facts = [['Skin type', product.skinType.includes('All') ? 'All skin types' : product.skinType.join(', ')], ['Size', product.volume || product.weight], ['Key ingredients', product.ingredients.join(', ')]].filter(([, v]) => v);
 
   return (
@@ -158,13 +159,15 @@ const ProductDetails = () => {
       <Breadcrumbs trail={[{ label: 'Shop', to: '/products' }, { label: product.category, to: `/products?category=${encodeURIComponent(product.category)}` }, { label: product.title }]} />
 
       <div className="grid items-start gap-8 md:grid-cols-2 lg:gap-14">
-        <div className={`relative overflow-hidden rounded-3xl md:sticky md:top-24 ${tintOf(product.category)}`}>
-          <ProductImage src={product.image} alt={product.title} eager className="mx-auto aspect-square max-h-[60vh] w-full py-4 md:max-h-none md:py-8" />
-          {discount > 0 && <span className="absolute left-4 top-4 rounded-lg bg-rose px-3 py-1.5 font-semibold text-rose-on">{discount}% off</span>}
+        {/* The panel takes the colour and number of the routine step */}
+        <div className={`relative -mx-4 overflow-hidden sm:mx-0 sm:rounded-[2rem] md:sticky md:top-24 ${step ? step.block : tintFor(product)}`}>
+          {step && <span aria-hidden="true" className="absolute -right-2 -top-6 select-none font-display text-[22rem] font-bold leading-none opacity-[.16] lg:text-[34rem]">{step.number}</span>}
+          <ProductImage src={product.image} alt={product.title} eager className="relative mx-auto aspect-square max-h-[46vh] w-full pb-12 pt-4 animate-rise sm:max-h-[60vh] sm:pb-4 md:max-h-none md:py-8" />
+          {discount > 0 && <span className="absolute left-4 top-4 rounded-full bg-surface px-3.5 py-1.5 font-semibold text-ink">{discount}% off</span>}
           <WishlistButton product={product} className="absolute right-4 top-4" />
         </div>
 
-        <div>
+        <div className="relative -mx-4 -mt-16 rounded-t-[2rem] bg-page px-4 pt-6 sm:mx-0 sm:mt-0 sm:rounded-none sm:px-0 sm:pt-0">
           <Link to={`/products?brand=${encodeURIComponent(product.brand)}`} className="inline-flex min-h-[32px] items-center text-muted hover:text-rose hover:underline">{product.brand}</Link>
           <h1 className="title">{product.title}</h1>
           <a href="#reviews" className="mt-2 inline-flex min-h-[32px] items-center rounded hover:underline"><Stars rating={product.rating} count={product.numReviews} /></a>
@@ -182,7 +185,7 @@ const ProductDetails = () => {
             {product.countInStock > 0 ? (
               <>
                 {/* On phones this bar stays in reach above the bottom menu */}
-                <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 flex gap-3 border-t border-line bg-page px-4 py-3 md:static md:border-0 md:bg-transparent md:p-0">
+                <div className="fixed inset-x-0 bottom-0 z-20 flex gap-3 border-t border-line bg-page px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 md:static md:border-0 md:bg-transparent md:p-0">
                   <QuantityStepper label={product.title} value={quantity} max={Math.max(1, room)} onChange={setQuantity} />
                   <Button className="min-h-[44px] flex-1 !px-3" icon={FiShoppingBag} disabled={room < 1} onClick={() => { addToCart(product, quantity); setQuantity(1); }}>
                     {room < 1 ? 'All in your cart' : `Add, ${formatPrice(product.price * quantity)}`}

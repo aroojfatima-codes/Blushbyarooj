@@ -27,7 +27,7 @@ const Button = forwardRef(function Button(
   { variant = 'primary', size = 'md', to, loading, loadingText, icon: Icon, full, className = '', children, disabled, ...props },
   ref
 ) {
-  const classes = `inline-flex select-none items-center justify-center gap-2 rounded-xl text-center font-semibold leading-tight transition-colors
+  const classes = `inline-flex select-none items-center justify-center gap-2 rounded-full text-center font-semibold leading-tight transition duration-150 active:scale-[.98]
     aria-disabled:cursor-not-allowed aria-disabled:opacity-60 disabled:cursor-not-allowed disabled:opacity-50
     ${VARIANTS[variant]} ${SIZES[size]} ${full ? 'w-full' : ''} ${className}`;
   const content = (

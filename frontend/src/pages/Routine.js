@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { productService } from '../services/productService';
 import { useAsync } from '../hooks/useAsync';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -7,9 +7,12 @@ import { useCart } from '../context/CartContext';
 import { formatPrice, plural } from '../utils/helpers';
 import { SKIN_TYPES } from '../utils/constants';
 import { pickFor, STEPS } from '../utils/routine';
+import { useMyRoutine } from '../hooks/useMyRoutine';
+import { notify } from '../utils/notify';
+import DailyRoutine from '../components/Routine/DailyRoutine';
 import Button from '../components/UI/Button';
 import { LoadError } from '../components/UI/Alert';
-import ProductImage, { tintOf } from '../components/UI/ProductImage';
+import ProductImage, { tintFor } from '../components/UI/ProductImage';
 import { Price } from '../components/UI/Bits';
 
 const Routine = () => {
@@ -22,6 +25,8 @@ const Routine = () => {
   const [chosen, setChosen] = useState({});
   const [skipped, setSkipped] = useState({});
   const results = useRef(null);
+  const daily = useMyRoutine();
+  const navigate = useNavigate();
 
   // On small screens the answer lands below the question, so bring it into view
   const choose = (value) => {
@@ -40,7 +45,44 @@ const Routine = () => {
   );
   const pickOf = ({ step, options }) => options.find((o) => o._id === chosen[step.key]) || options[0];
   const picks = rows.filter((r) => !skipped[r.step.key]).map(pickOf);
+  const keep = () => {
+    daily.save(skin, rows.filter((r) => !skipped[r.step.key]).map((r) => ({ step: r.step.key, product: pickOf(r) })));
+    setParams({}, { replace: true });
+    window.scrollTo(0, 0);
+    notify('Routine saved. Tick off each step as you use it.');
+  };
+  const stop = () => {
+    const before = daily.routine;
+    daily.remove();
+    notify('Routine removed', { action: 'Undo', onAction: () => { daily.restore(before); navigate('/routine'); }, id: 'routine' });
+  };
   const toAdd = picks.filter((p) => !quantityOf(p._id));
+
+  // A saved routine opens ready to use. "Change routine" brings the question back.
+  if (daily.routine && !skin && !params.get('change')) {
+    return (
+      <>
+        <DailyRoutine daily={daily} />
+        <section className="wrap mt-10">
+          <h2 className="heading">What you use</h2>
+          <ol className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {daily.routine.picks.map((p) => {
+              const s = STEPS.find((x) => x.key === p.step);
+              return (
+                <li key={p.step}>
+                  <Link to={`/product/${p.id}`} className="group flex h-full items-center gap-4 rounded-3xl bg-subtle p-3 pr-5">
+                    <span className={`h-24 w-20 shrink-0 overflow-hidden rounded-2xl ${s.block}`}><ProductImage src={p.image} className="h-full w-full" /></span>
+                    <span><span className="block text-sm text-muted">Step {s.number}, {s.label}</span><span className="font-medium leading-snug group-hover:text-rose group-hover:underline">{p.title}</span></span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+          <button type="button" onClick={stop} className="link mt-5 min-h-[44px]">Remove my routine</button>
+        </section>
+      </>
+    );
+  }
 
   return (
     <div className="wrap pt-6 lg:pt-10">
@@ -99,7 +141,7 @@ const Routine = () => {
                         </div>
                         {!off && (
                           <div className="mt-1 flex gap-3 sm:gap-4">
-                            <div className={`h-28 w-[5.5rem] shrink-0 overflow-hidden rounded-xl ${tintOf(product.category)}`}><ProductImage src={product.image} className="h-full w-full" /></div>
+                            <div className={`h-28 w-[5.5rem] shrink-0 overflow-hidden rounded-xl ${tintFor(product)}`}><ProductImage src={product.image} className="h-full w-full" /></div>
                             <div className="min-w-0 flex-1">
                               <Link to={`/product/${product._id}`} className="font-medium leading-snug hover:text-rose hover:underline">{product.title}</Link>
                               <p className="text-sm text-muted">{product.brand}. {product.benefits.slice(0, 2).join(', ')}.</p>
@@ -134,6 +176,7 @@ const Routine = () => {
             ) : (
               <Button full className="mt-4" disabled={!toAdd.length} onClick={() => addManyToCart(toAdd)}>{toAdd.length ? `Add ${plural(toAdd.length, 'product')} to cart` : 'Choose at least one step'}</Button>
             )}
+            {picks.length > 0 && <Button full variant="secondary" className="mt-3" onClick={keep}>Save as my daily routine</Button>}
             <p className="mt-3 text-sm text-muted">New to skincare? Start with steps 1, 4 and 5. Add one new product a week, so you know what works.</p>
           </aside>
         </div>

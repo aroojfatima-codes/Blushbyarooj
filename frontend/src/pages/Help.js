@@ -44,6 +44,7 @@ const topics = ({ fee, free, card }) => [
   ]],
   ['privacy', 'Privacy', [
     ['What do you keep about me?', 'Your name, email, mobile number, address and orders, so we can deliver and help you. If you pay by card, Stripe handles the card details. Your password is stored in a scrambled form nobody can read.'],
+    ['What happens to my chat with Roojiee AI?', 'Your messages, and the products or order details needed to answer them, are sent to Groq, the AI company that writes the replies. We never send your name, phone number, address or payment details from your orders, so please do not type them in the chat. Chats are deleted after 30 days, or straight away when you press “Start again”.'],
     ['What stays on my device?', 'Your cart, wishlist, recent searches and display settings. Clearing your browser data removes them.'],
   ]],
 ];
