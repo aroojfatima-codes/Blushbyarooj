@@ -38,13 +38,20 @@ const findOrder = async (id) => {
 
 // @route POST /api/orders
 const addOrderItems = asyncHandler(async (req, res) => {
-  const { orderItems, shippingAddress = {} } = req.body;
+  const { orderItems } = req.body;
+  // The shopper can send order emails to a different address than the one they sign in with
+  const shippingAddress = { ...req.body.shippingAddress };
+  shippingAddress.email = String(shippingAddress.email || req.user.email).trim().toLowerCase();
   const paymentMethod = req.body.paymentMethod === 'Card' ? 'Card' : 'COD';
   if (paymentMethod === 'Card') requireStripe();
   if (!Array.isArray(orderItems) || !orderItems.length) throw httpError(400, 'Your cart is empty');
 
   for (const [field, label] of Object.entries(REQUIRED_ADDRESS)) {
     if (!String(shippingAddress[field] ?? '').trim()) throw httpError(400, `Please add ${label}`, { field });
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(shippingAddress.email)) {
+    throw httpError(400, 'Use the format name@example.com', { field: 'email' });
   }
 
   // Names and prices come from the database. The browser only says what and how many.
@@ -84,7 +91,7 @@ const addOrderItems = asyncHandler(async (req, res) => {
       statusHistory: [{ status: 'Pending' }],
     });
     // A card order is saved first, then paid on Stripe's own page
-    const checkoutUrl = paymentMethod === 'Card' ? await createCheckout(order, req.user.email) : undefined;
+    const checkoutUrl = paymentMethod === 'Card' ? await createCheckout(order, shippingAddress.email) : undefined;
     res.status(201).json({ success: true, data: order, checkoutUrl });
     // Card orders are confirmed by email once Stripe says they are paid
     if (paymentMethod === 'COD') emailCustomer(order, 'confirmed');

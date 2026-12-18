@@ -41,6 +41,7 @@ const userSchema = new mongoose.Schema({
   address: {
     fullName: String,
     phone: String,
+    email: String,
     street: String,
     city: String,
     state: String,

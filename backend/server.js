@@ -44,6 +44,9 @@ app.get('/api/config', publicCache(60), (req, res) => {
   res.json({ success: true, data: { freeDeliveryFrom: FREE_DELIVERY_FROM, deliveryFee: DELIVERY_FEE, card } });
 });
 
+// Roojiee AI reads this to learn how to cancel an order for the person who placed it
+app.get('/api/openapi.json', (req, res) => res.json(require('./config/openapi.json')));
+
 app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'Server is running', timestamp: new Date().toISOString() });
 });

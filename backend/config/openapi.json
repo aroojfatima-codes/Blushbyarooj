@@ -1,0 +1,33 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Blush by Arooj store API: the part Roojiee AI may use", "version": "1.0.0" },
+  "servers": [{ "url": "/api" }],
+  "components": {
+    "schemas": {
+      "Order": {
+        "type": "object",
+        "required": ["_id", "user", "orderStatus"],
+        "properties": {
+          "_id": { "type": "string", "format": "objectid", "readOnly": true },
+          "user": { "type": "object", "description": "The customer, with _id" },
+          "orderStatus": { "type": "string", "enum": ["Pending", "Processing", "Shipped", "Delivered", "Cancelled"] },
+          "totalPrice": { "type": "number" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "OrderResult": { "type": "object", "properties": { "success": { "type": "boolean" }, "data": { "$ref": "#/components/schemas/Order" } } }
+    },
+    "securitySchemes": { "customer": { "type": "http", "scheme": "bearer" } }
+  },
+  "security": [{ "customer": [] }],
+  "paths": {
+    "/orders/{id}": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "get": { "summary": "Read one of your orders", "responses": { "200": { "description": "The order", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrderResult" } } } } } }
+    },
+    "/orders/{id}/cancel": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "put": { "summary": "Cancel one of the person's own orders. Works only until it ships. A card payment is refunded.", "responses": { "200": { "description": "The cancelled order", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrderResult" } } } } } }
+    }
+  }
+}

@@ -9,6 +9,14 @@ const escapeHtml = (text) =>
   String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const site = () => (process.env.CLIENT_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/+$/, '');
 
+const date = (value) =>
+  new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Karachi' });
+const payment = (o) => {
+  if (o.card?.refundedAt) return 'Card, refunded';
+  if (o.paymentMethod === 'Card') return o.isPaid ? `Card, ${charge(o.card)} paid` : 'Card, not paid';
+  return o.isPaid ? 'Cash, paid' : 'Cash on delivery';
+};
+
 const CONTENT = {
   confirmed: (o) => ({
     subject: 'We have your order',
@@ -61,17 +69,19 @@ const build = (order, kind, name) => {
   const a = order.shippingAddress;
   const items = order.orderItems.map((i) => [`${i.qty} x ${i.name}`, rupees(i.price * i.qty)]);
   const delivery = order.shippingPrice ? rupees(order.shippingPrice) : 'Free';
-  const address = [a.fullName, a.street, `${a.city} ${a.zipCode}, ${a.state}`].filter(Boolean);
+  const facts = [['Placed on', date(order.createdAt)], ['Payment', payment(order)]];
+  const address = [a.fullName, a.phone, a.street, `${a.city} ${a.zipCode}, ${a.state}`].filter(Boolean);
   const hello = `Hello ${name}. ${message}`;
 
   return {
     subject: `${subject} (${number})`,
-    text: [title, '', hello, '', `Order ${number}`, ...items.map(([l, v]) => `${l}: ${v}`), `Delivery: ${delivery}`, `Total: ${rupees(order.totalPrice)}`, '', 'Deliver to:', ...address, '', `View your order: ${url}`].join('\n'),
+    text: [title, '', hello, '', `Order ${number}`, ...facts.map(([l, v]) => `${l}: ${v}`), '', ...items.map(([l, v]) => `${l}: ${v}`), `Delivery: ${delivery}`, `Total: ${rupees(order.totalPrice)}`, '', 'Deliver to:', ...address, '', `View your order: ${url}`].join('\n'),
     html: layout({
       title,
       message: hello,
       button: { url, label: 'View your order' },
       body: `<p style="margin:0 0 4px;font-weight:bold;">Order ${number}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:12px;color:#684c5b;">${facts.map(([l, v]) => row(l, v)).join('')}</table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eadbe3;border-bottom:1px solid #eadbe3;margin-bottom:20px;">${items.map(([l, v]) => row(l, v)).join('')}${row('Delivery', delivery)}${row('Total', rupees(order.totalPrice), true)}</table>
 <p style="margin:0 0 24px;"><strong>Deliver to</strong><br>${address.map(escapeHtml).join('<br>')}</p>`,
     }),
@@ -90,9 +100,9 @@ const buildStore = (order, user) => {
   const a = order.shippingAddress;
   const items = order.orderItems.map((i) => [`${i.qty} x ${i.name}`, rupees(i.price * i.qty)]);
   const delivery = order.shippingPrice ? rupees(order.shippingPrice) : 'Free';
-  const payment = order.paymentMethod === 'Card' ? `Card (${order.isPaid ? 'paid' : 'not paid'})` : 'Cash on delivery';
-  const address = [a.fullName, a.street, `${a.city} ${a.zipCode}, ${a.state}`].filter(Boolean);
-  const customer = user ? `${user.name} <${user.email}>` : a.fullName;
+  const address = [a.fullName, a.phone, a.street, `${a.city} ${a.zipCode}, ${a.state}`].filter(Boolean);
+  const customerEmail = a.email || user?.email || '';
+  const customer = user ? (customerEmail ? `${user.name} <${customerEmail}>` : user.name) : a.fullName || customerEmail;
   const url = `${site()}/admin`;
 
   return {
@@ -102,7 +112,7 @@ const buildStore = (order, user) => {
       `Placed: ${new Date(order.createdAt).toLocaleString('en-PK')}`,
       `Customer: ${customer}`,
       `Phone: ${a.phone}`,
-      `Payment: ${payment}`,
+      `Payment: ${payment(order)}`,
       '',
       ...items.map(([l, v]) => `${l}: ${v}`),
       `Delivery: ${delivery}`,
@@ -118,7 +128,7 @@ const buildStore = (order, user) => {
       message: `Order ${number} came in. Customer: ${customer}.`,
       button: { url, label: 'Open the admin panel' },
       body: `<p style="margin:0 0 4px;font-weight:bold;">Order ${number}</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eadbe3;border-bottom:1px solid #eadbe3;margin-bottom:20px;">${row('Placed', new Date(order.createdAt).toLocaleString('en-PK'))}${row('Customer', customer)}${row('Phone', a.phone || '-')}${row('Payment', payment)}${items.map(([l, v]) => row(l, v)).join('')}${row('Delivery', delivery)}${row('Total', rupees(order.totalPrice), true)}</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eadbe3;border-bottom:1px solid #eadbe3;margin-bottom:20px;">${row('Placed', new Date(order.createdAt).toLocaleString('en-PK'))}${row('Customer', customer)}${row('Phone', a.phone || '-')}${row('Payment', payment(order))}${items.map(([l, v]) => row(l, v)).join('')}${row('Delivery', delivery)}${row('Total', rupees(order.totalPrice), true)}</table>
 <p style="margin:0 0 24px;"><strong>Deliver to</strong><br>${address.map(escapeHtml).join('<br>')}</p>`,
     }),
   };
@@ -139,7 +149,9 @@ const emailCustomer = async (order, kind) => {
   if (!emailIsConfigured || !CONTENT[kind]) return;
   try {
     const user = await User.findById(order.user?._id || order.user);
-    if (user) await sendEmail({ to: user.email, ...build(order, kind, user.name.split(' ')[0]) });
+    const to = order.shippingAddress.email || user?.email;
+    const name = (order.shippingAddress.fullName || user?.name || 'there').split(' ')[0];
+    if (to) await sendEmail({ to, ...build(order, kind, name) });
     if (kind === 'confirmed') await emailStore(order, user);
   } catch (error) {
     console.error(`Email "${kind}" for order ${order._id} was not sent: ${error.message}`);
