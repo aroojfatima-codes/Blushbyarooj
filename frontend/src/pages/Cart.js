@@ -7,6 +7,7 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import { formatPrice, plural } from '../utils/helpers';
 import Button from '../components/UI/Button';
 import Alert from '../components/UI/Alert';
+import MissingStep from '../components/Cart/MissingStep';
 import CartItem from '../components/Cart/CartItem';
 import { DeliveryProgress, Totals } from '../components/Cart/CartSummary';
 import { EmptyState } from '../components/UI/Bits';
@@ -46,7 +47,10 @@ const Cart = () => {
         <button type="button" onClick={empty} className="min-h-[44px] font-medium text-muted underline underline-offset-4 hover:text-danger">Empty cart</button>
       </div>
       <div className="mt-2 grid items-start gap-8 lg:grid-cols-[1fr_24rem] lg:gap-14">
-        <ul className="divide-y divide-line border-b border-line">{cartItems.map((item) => <CartItem key={item._id} item={item} />)}</ul>
+        <div>
+          <ul className="divide-y divide-line border-b border-line">{cartItems.map((item) => <CartItem key={item._id} item={item} />)}</ul>
+          <MissingStep />
+        </div>
         <aside className="panel space-y-5 p-5 sm:p-6 lg:sticky lg:top-24" aria-label="Order summary">
           <DeliveryProgress />
           <Totals count={itemCount} subtotal={subtotal} deliveryFee={deliveryFee} total={total} />
@@ -56,7 +60,7 @@ const Cart = () => {
             <>
               <Button full size="lg" to="/checkout" className="max-md:hidden">Go to checkout</Button>
               {/* On phones the total and the next step stay in reach, however long the cart is */}
-              <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 !mt-0 flex items-center justify-between gap-4 border-t border-line bg-page px-4 py-3 md:hidden">
+              <div className="fixed inset-x-0 bottom-0 z-20 !mt-0 flex items-center justify-between gap-4 border-t border-line bg-page px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 md:hidden">
                 <p className="leading-tight"><span className="block text-sm text-muted">Total to pay</span><span className="text-lg font-semibold tabular-nums">{formatPrice(total)}</span></p>
                 <Button to="/checkout">Go to checkout</Button>
               </div>

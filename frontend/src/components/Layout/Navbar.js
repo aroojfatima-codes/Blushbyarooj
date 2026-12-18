@@ -14,7 +14,7 @@ import SearchBox from './SearchBox';
 
 const Badge = ({ count }) =>
   count > 0 && (
-    <span aria-hidden="true" className="absolute -right-2.5 -top-2 grid ring-2 ring-page h-5 min-w-[1.25rem] place-items-center rounded-full bg-rose px-1 text-xs font-semibold tabular-nums text-rose-on">
+    <span key={count} aria-hidden="true" className="absolute -right-2.5 -top-2 grid animate-pop ring-2 ring-page h-5 min-w-[1.25rem] place-items-center rounded-full bg-rose px-1 text-xs font-semibold tabular-nums text-rose-on">
       {count > 99 ? '99+' : count}
     </span>
   );
@@ -75,7 +75,7 @@ const Navbar = ({ onOpenSettings, searchRef, searchOpen, setSearchOpen }) => {
   const { wishlistItems } = useWishlist();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-page">
+    <header className="sticky top-0 z-30 border-b border-line bg-page/90 backdrop-blur-lg">
       <div className="wrap flex h-16 items-center gap-2 lg:h-[4.5rem] lg:gap-4">
         <Link to="/" aria-label={`${STORE.name} home`} className="mr-auto shrink-0 rounded-lg lg:mr-2"><Logo /></Link>
 
@@ -124,7 +124,8 @@ export const BottomNav = () => {
   const { user } = useAuth();
   const { wishlistItems } = useWishlist();
   const { pathname } = useLocation();
-  if (pathname === '/checkout') return null;
+  // These pages have their own bar with the next step in the same place
+  if (pathname === '/checkout' || pathname === '/cart' || pathname.startsWith('/product/')) return null;
 
   const tabs = [
     ['/', 'Home', FiHome],
@@ -134,17 +135,15 @@ export const BottomNav = () => {
     user ? ['/profile', 'Account', FiUser] : ['/signin', 'Sign in', FiUser],
   ];
   return (
-    <nav aria-label="Quick links" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page pb-[env(safe-area-inset-bottom)] md:hidden">
+    <nav aria-label="Quick links" className="fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-30 rounded-full border border-line bg-surface/85 p-1 shadow-[0_8px_30px_rgb(42_16_32/0.18)] backdrop-blur-xl md:hidden">
       <ul className="grid grid-cols-5">
         {tabs.map(([to, label, Icon, count]) => (
           <li key={to}>
-            <NavLink to={to} end={to === '/'} className={({ isActive }) => `flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium ${isActive ? 'text-rose' : 'text-muted'}`}>
-              {({ isActive }) => (
-                <>
-                  <span className={`grid h-7 w-12 place-items-center rounded-full ${isActive ? 'bg-rose-soft' : ''}`}><span className="relative"><Icon className="h-5 w-5" aria-hidden="true" /><Badge count={count} /></span></span>
+            <NavLink to={to} end={to === '/'} className={({ isActive }) => `flex h-[3.75rem] flex-col items-center justify-center gap-0.5 rounded-full text-xs font-medium ${isActive ? 'bg-rose-soft font-semibold text-rose' : 'text-ink'}`}>
+              <>
+                  <span className="relative"><Icon className="h-6 w-6" aria-hidden="true" /><Badge count={count} /></span>
                   {label}
-                </>
-              )}
+              </>
             </NavLink>
           </li>
         ))}

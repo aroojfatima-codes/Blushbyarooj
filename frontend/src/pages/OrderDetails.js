@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { FiCheck, FiCopy, FiCreditCard, FiRotateCcw } from 'react-icons/fi';
+import { FiCheck, FiClipboard, FiCopy, FiCreditCard, FiHome, FiPackage, FiRotateCcw, FiTruck } from 'react-icons/fi';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { orderService } from '../services/orderService';
@@ -9,7 +9,7 @@ import { useAsync } from '../hooks/useAsync';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useConfirm } from '../components/UI/Dialog';
 import { notify } from '../utils/notify';
-import { awaitsPayment, formatCharge, formatDateTime, formatDate, formatTime, formatPrice, orderNumber } from '../utils/helpers';
+import { awaitsPayment, formatCharge, formatDateTime, formatDate, formatTime, formatPrice, imageUrl, orderNumber } from '../utils/helpers';
 import { STORE } from '../utils/constants';
 import { leaving } from '../utils/leaving';
 import Button from '../components/UI/Button';
@@ -19,10 +19,10 @@ import { Breadcrumbs, EmptyState, StatusBadge } from '../components/UI/Bits';
 import { Totals } from '../components/Cart/CartSummary';
 
 const STAGES = [
-  ['Pending', 'Order received'],
-  ['Processing', 'Being packed'],
-  ['Shipped', 'On its way'],
-  ['Delivered', 'Delivered'],
+  ['Pending', 'Order received', FiClipboard, 'bg-step-1 text-white'],
+  ['Processing', 'Being packed', FiPackage, 'bg-step-2 text-white'],
+  ['Shipped', 'On its way', FiTruck, 'bg-step-3 text-white'],
+  ['Delivered', 'Delivered', FiHome, 'bg-step-4 text-[#2A1020]'],
 ];
 
 const Timeline = ({ order }) => {
@@ -32,21 +32,32 @@ const Timeline = ({ order }) => {
   }
   const now = STAGES.findIndex(([s]) => s === order.orderStatus);
   return (
-    <ol className="grid sm:grid-cols-4" aria-label="Order progress">
-      {STAGES.map(([status, label], i) => {
+    <ol className="-mx-4 flex items-end overflow-hidden bg-rose-soft px-0 pt-6 sm:mx-0 sm:rounded-[2rem]" aria-label="Order progress">
+      {STAGES.map(([status, label, Icon, block], i) => {
         const at = order.statusHistory?.find((h) => h.status === status)?.at || (i === 0 && order.createdAt);
         const done = i <= now;
         return (
-          <li key={status} aria-current={i === now ? 'step' : undefined} className="relative flex gap-3 pb-6 last:pb-0 sm:flex-col sm:gap-2 sm:pb-0">
-            {i < 3 && <span aria-hidden="true" className={`absolute left-[0.9rem] top-8 h-[calc(100%-2rem)] w-0.5 sm:left-9 sm:top-[0.9rem] sm:h-0.5 sm:w-[calc(100%-2.5rem)] ${i < now ? 'bg-rose' : 'bg-line'}`} />}
-            <span className={`grid h-[1.9rem] w-[1.9rem] shrink-0 place-items-center rounded-full text-sm font-semibold ${done ? 'bg-rose text-rose-on' : 'border border-field text-muted'}`}>{done ? <FiCheck aria-hidden="true" /> : i + 1}</span>
-            <span className="leading-snug sm:pr-3"><span className={`block ${i === now ? 'font-semibold' : done ? '' : 'text-muted'}`}>{label}</span>{done && at && <span className="text-sm text-muted">{formatDateTime(at)}</span>}</span>
+          <li key={status} aria-current={i === now ? 'step' : undefined} className="min-w-0 flex-1 animate-rise" style={{ animationDelay: `${i * 90}ms` }}>
+            {i === now && <img src={imageUrl(order.orderItems[0]?.image)} alt="" width="400" height="480" className="relative mx-auto -mb-1 h-24 w-20 object-contain sm:-mb-1.5 sm:h-32 sm:w-28" />}
+            <div className={`px-2.5 pt-3 sm:px-5 sm:pt-4 ${done ? block : 'bg-off text-off-ink'}`} style={{ height: `${7.5 + i * 2}rem` }}>
+              {i < now ? <FiCheck className="h-6 w-6" strokeWidth={3} aria-hidden="true" /> : <Icon className="h-6 w-6" aria-hidden="true" />}
+              <span className="mt-1.5 block text-xs font-semibold leading-tight xs:text-sm sm:text-base">{label}</span>
+              {done && at && <span className="mt-0.5 block text-xs leading-tight sm:text-sm">{formatDateTime(at)}</span>}
+            </div>
           </li>
         );
       })}
     </ol>
   );
 };
+
+// The moment after ordering deserves more than a small green box
+const Thanks = ({ name, children }) => (
+  <div role="status" className="mb-8 flex animate-fade-in flex-col gap-4 rounded-[2rem] bg-step-3 p-6 text-white sm:flex-row sm:items-center sm:gap-6 sm:p-8">
+    <span className="grid h-16 w-16 shrink-0 animate-pop place-items-center rounded-full bg-white text-step-3"><FiCheck className="h-9 w-9" strokeWidth={3} aria-hidden="true" /></span>
+    <div><p className="font-display text-3xl font-bold leading-tight sm:text-4xl">Thank you, {name}</p><p className="mt-1 max-w-2xl text-lg">{children}</p></div>
+  </div>
+);
 
 const paymentNote = (order) => {
   if (order.card?.refundedAt) return `Refunded ${formatCharge(order.card.amount, order.card.currency)} to your card`;
@@ -169,7 +180,7 @@ const OrderDetails = () => {
       <Breadcrumbs trail={[isMine ? { label: 'My orders', to: '/orders' } : { label: 'Manage orders', to: '/admin?tab=orders' }, { label: `Order ${orderNumber(id)}` }]} />
       {checking && <Alert tone="info" title="Checking your payment" className="mb-6">This takes a few seconds. You do not need to pay again.</Alert>}
       {!checking && returned === 'success' && order.isPaid && order.orderStatus === 'Pending' && (
-        <Alert tone="success" title="Payment received" className="mb-6">{formatCharge(order.card.amount, order.card.currency)} was paid by card and your order is placed. It should arrive in {STORE.deliveryTime}.</Alert>
+        <Thanks name={user.name.split(' ')[0]}>Payment received. {formatCharge(order.card.amount, order.card.currency)} was paid by card and your order is placed. It should arrive in {STORE.deliveryTime}.{a.email && ` We are sending the details to ${a.email}.`}</Thanks>
       )}
       {!checking && isMine && unpaid && !isLeaving && (
         <Alert
@@ -188,7 +199,7 @@ const OrderDetails = () => {
       )}
       {isLeaving && unpaid && <Alert tone="info" title="Opening Stripe's secure payment page" className="mb-6">If it does not open, <button type="button" className="link" onClick={payNow}>open it again</button>.</Alert>}
       {state?.placed && order.orderStatus === 'Pending' && (
-        <Alert tone="success" title="Your order is placed" className="mb-6">Have {formatPrice(order.totalPrice)} in cash ready. It should arrive in {STORE.deliveryTime}, and the courier will call {a.phone} first.</Alert>
+        <Thanks name={user.name.split(' ')[0]}>Your order is placed. Have {formatPrice(order.totalPrice)} in cash ready. It should arrive in {STORE.deliveryTime}, and the courier will call {a.phone} first.{a.email && ` We are sending the details to ${a.email}.`}</Thanks>
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="title">Order {orderNumber(id)}</h1>
@@ -197,7 +208,7 @@ const OrderDetails = () => {
       </div>
       <p className="text-muted">Placed {formatDate(order.createdAt)}{!isMine && ` by ${order.user?.name || 'a deleted account'}`}</p>
 
-      <section className="mt-8"><h2 className="sr-only">Progress</h2>{!unpaid && <Timeline order={order} />}</section>
+      <section className="mt-6"><h2 className="sr-only">Progress</h2>{!unpaid && <Timeline order={order} />}</section>
 
       <div className="mt-10 grid items-start gap-8 lg:grid-cols-[1fr_22rem] lg:gap-12">
         <section>
@@ -219,7 +230,7 @@ const OrderDetails = () => {
           </section>
           <section className="panel p-5">
             <h2 className="font-semibold">Deliver to</h2>
-            <address className="mt-1 not-italic text-muted">{a.fullName && <>{a.fullName}{a.phone && `, ${a.phone}`}<br /></>}{a.street}<br />{a.city} {a.zipCode}, {a.state}</address>
+            <address className="mt-1 not-italic text-muted">{a.fullName && <>{a.fullName}{a.phone && `, ${a.phone}`}<br /></>}{a.street}<br />{a.city} {a.zipCode}, {a.state}{a.email && <span className="mt-1 block break-words">{a.email}</span>}</address>
           </section>
           <div className="grid gap-3">
             {isMine && !unpaid && <Button icon={FiRotateCcw} loading={busy === 'again'} onClick={buyAgain}>Buy these again</Button>}

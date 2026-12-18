@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { FiTrash2 } from 'react-icons/fi';
 import { useCart } from '../../context/CartContext';
 import { formatPrice } from '../../utils/helpers';
-import ProductImage, { tintOf } from '../UI/ProductImage';
+import ProductImage, { tintFor } from '../UI/ProductImage';
 import { QuantityStepper, StepTag } from '../UI/Bits';
 
 const CartItem = ({ item }) => {
@@ -13,7 +13,7 @@ const CartItem = ({ item }) => {
 
   return (
     <li className="flex gap-4 py-5">
-      <Link to={`/product/${item._id}`} tabIndex={-1} aria-hidden="true" className={`h-28 w-24 shrink-0 overflow-hidden rounded-xl sm:h-32 sm:w-28 ${tintOf(item.category)}`}>
+      <Link to={`/product/${item._id}`} tabIndex={-1} aria-hidden="true" className={`h-28 w-24 shrink-0 overflow-hidden rounded-xl sm:h-32 sm:w-28 ${tintFor(item)}`}>
         <ProductImage src={item.image} className="h-full w-full" />
       </Link>
       <div className="flex min-w-0 flex-1 flex-col gap-1">

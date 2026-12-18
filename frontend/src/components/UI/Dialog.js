@@ -30,7 +30,7 @@ export const Modal = ({ open, onClose, title, children, footer, initialFocus, wi
           enter="transition duration-200 ease-out" enterFrom="translate-y-8 opacity-0 sm:translate-y-2" enterTo="translate-y-0 opacity-100"
           leave="transition duration-150" leaveFrom="opacity-100" leaveTo="translate-y-8 opacity-0 sm:translate-y-2"
         >
-          <Base.Panel className={`flex max-h-[90dvh] w-full flex-col rounded-t-3xl bg-surface shadow-2xl sm:rounded-3xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}>
+          <Base.Panel className={`flex max-h-[90dvh] w-full flex-col rounded-t-[2rem] bg-surface shadow-2xl sm:rounded-3xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}>
             <div className="flex items-start justify-between gap-4 px-6 pt-5">
               <Base.Title className="pt-2 font-display text-2xl font-bold leading-tight">{title}</Base.Title>
               <CloseButton onClick={onClose} />
@@ -45,18 +45,20 @@ export const Modal = ({ open, onClose, title, children, footer, initialFocus, wi
 );
 
 export const Drawer = ({ open, onClose, title, children, footer, side = 'right' }) => {
-  const away = side === 'left' ? '-translate-x-full' : 'translate-x-full';
+  const sheet = side === 'bottom';
+  const away = sheet ? 'translate-y-full' : side === 'left' ? '-translate-x-full' : 'translate-x-full';
   return (
     <Transition show={open} as={Fragment}>
       <Base onClose={onClose} className="relative z-50">
         <Backdrop />
-        <div className={`fixed inset-y-0 flex w-full max-w-lg ${side === 'left' ? 'left-0 pr-12' : 'right-0 sm:pl-12'}`}>
+        <div className={`fixed flex w-full ${sheet ? 'inset-x-0 bottom-0 mx-auto max-w-2xl' : `inset-y-0 max-w-lg ${side === 'left' ? 'left-0 pr-12' : 'right-0 sm:pl-12'}`}`}>
           <Transition.Child
             as={Fragment}
-            enter="transition-transform duration-300 ease-out" enterFrom={away} enterTo="translate-x-0"
-            leave="transition-transform duration-200 ease-in" leaveFrom="translate-x-0" leaveTo={away}
+            enter="transition-transform duration-300 ease-out" enterFrom={away} enterTo="translate-x-0 translate-y-0"
+            leave="transition-transform duration-200 ease-in" leaveFrom="translate-x-0 translate-y-0" leaveTo={away}
           >
-            <Base.Panel className="flex h-full w-full flex-col bg-surface shadow-2xl">
+            <Base.Panel className={`flex w-full flex-col bg-surface shadow-2xl ${sheet ? 'max-h-[88dvh] rounded-t-[2rem]' : 'h-full'}`}>
+              {sheet && <span aria-hidden="true" className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-line" />}
               <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-3">
                 <Base.Title className="font-display text-2xl font-bold">{title}</Base.Title>
                 <CloseButton onClick={onClose} />

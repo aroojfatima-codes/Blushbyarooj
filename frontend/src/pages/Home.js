@@ -5,6 +5,7 @@ import { productService } from '../services/productService';
 import { useAsync } from '../hooks/useAsync';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { recentlyViewed } from '../hooks/useRecent';
+import { useMyRoutine } from '../hooks/useMyRoutine';
 import { useCart } from '../context/CartContext';
 import { formatPrice, plural } from '../utils/helpers';
 import { SKIN_TYPES, STORE } from '../utils/constants';
@@ -13,32 +14,8 @@ import Button from '../components/UI/Button';
 import { LoadError } from '../components/UI/Alert';
 import ProductImage, { tintOf } from '../components/UI/ProductImage';
 import { ProductGrid } from '../components/UI/ProductCard';
-
-// "Arooj" means ascent. The five steps of a routine rise in the order they go on.
-const HEIGHTS = ['h-24 lg:h-32', 'h-32 lg:h-44', 'h-40 lg:h-[15.5rem]', 'h-48 lg:h-80', 'h-56 lg:h-[24.5rem]'];
-
-const Staircase = () => (
-  <ol className="flex items-end" aria-label="Shop by routine step">
-    {STEPS.map((step, i) => (
-      <li key={step.key} className="min-w-0 flex-1 animate-rise" style={{ animationDelay: `${i * 90}ms` }}>
-        <Link to={`/products?step=${step.key}`} className="group block focus-visible:relative focus-visible:z-10">
-          <img
-            src={step.image}
-            alt=""
-            width="400"
-            height="480"
-            className="relative mx-auto -mb-[7.8%] w-[112%] max-w-none -translate-x-[5%] transition-transform duration-300 ease-out group-hover:-translate-y-3 group-hover:-translate-x-[5%] sm:-mb-[5.6%] sm:w-4/5 sm:translate-x-0 sm:group-hover:translate-x-0 lg:-mb-3 lg:w-[68%] lg:max-w-[11rem]"
-          />
-          <span className={`flex flex-col px-2 pt-4 sm:px-4 lg:px-5 ${HEIGHTS[i]} ${step.block}`}>
-            <span className="font-display text-2xl font-bold leading-none sm:text-4xl">{step.number}</span>
-            <span className="mt-1 text-[0.7rem] font-semibold leading-tight xs:text-xs sm:text-base lg:text-lg">{step.label}</span>
-            <span className="mt-0.5 hidden text-sm leading-snug lg:block">{step.does}</span>
-          </span>
-        </Link>
-      </li>
-    ))}
-  </ol>
-);
+import Stairs from '../components/Routine/Stairs';
+import DailyRoutine from '../components/Routine/DailyRoutine';
 
 const Hero = () => (
   <section className="relative overflow-hidden bg-rose-soft">
@@ -52,7 +29,7 @@ const Hero = () => (
         </div>
       </div>
     </div>
-    <div className="lg:absolute lg:inset-x-0 lg:bottom-0"><div className="lg:mx-auto lg:max-w-[96rem]"><Staircase /></div></div>
+    <div className="lg:absolute lg:inset-x-0 lg:bottom-0"><div className="lg:mx-auto lg:max-w-[96rem]"><Stairs label="Shop by routine step" items={STEPS.map((s) => ({ ...s, to: `/products?step=${s.key}` }))} /></div></div>
   </section>
 );
 
@@ -152,10 +129,11 @@ const GoodToKnow = () => {
 
 const Home = () => {
   usePageTitle();
+  const daily = useMyRoutine();
   return (
     <>
-      <Hero />
-      <SkinTypes />
+      {/* Someone with a saved routine comes back to use it, so it takes the place of the welcome */}
+      {daily.routine ? <DailyRoutine daily={daily} /> : <><Hero /><SkinTypes /></>}
       <Bestsellers />
       <Categories />
       <RecentlyViewed />

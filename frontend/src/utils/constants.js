@@ -1,4 +1,5 @@
 export const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+export const AI_URL = process.env.REACT_APP_AI_URL || 'http://localhost:5050';
 
 // Change the shop's public details here. Every page reads them from this one place.
 export const STORE = {
