@@ -1,4 +1,4 @@
-# Blush by Arooj
+# Glow Aura
 
 A skincare shop built with React, Express and MongoDB.
 

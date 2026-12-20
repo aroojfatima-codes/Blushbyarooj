@@ -2,7 +2,7 @@
   "name": "roojiee-ai",
   "version": "1.0.0",
   "private": true,
-  "description": "Roojiee AI, the chat assistant for Blush by Arooj. Links itself to any backend and never leaks another customer's data.",
+  "description": "Roojiee AI, the chat assistant for Glow Aura. Links itself to any backend and never leaks another customer's data.",
   "main": "dist/index.js",
   "engines": {
     "node": ">=20.19"

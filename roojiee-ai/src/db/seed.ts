@@ -13,7 +13,7 @@ export const ORDERS = { ayesha: 1, bilal: 2, zoya: 3 } as const;
 
 export async function seedDemo(db: Knex) {
   for (const t of ['order_items', 'orders', 'products', 'categories', 'users', 'tenants']) await db(t).delete();
-  await db('tenants').insert([{ id: 'blush', name: 'Blush by Arooj' }, { id: 'rival', name: 'Rival Beauty' }]);
+  await db('tenants').insert([{ id: 'blush', name: 'Glow Aura' }, { id: 'rival', name: 'Rival Beauty' }]);
   // No usable password: demo accounts sign in only with "npm run token"
   const user = (id: string, tenant_id: string, name: string, role: string) => ({ id, tenant_id, name, role, email: `${name.toLowerCase().replace(/\W/g, '.')}@example.com`, password_hash: '!' });
   await db('users').insert([

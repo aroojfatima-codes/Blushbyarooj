@@ -11,8 +11,8 @@ const About = () => {
       <section className="bg-rose-soft">
         <div className="wrap grid items-center gap-8 py-12 sm:py-16 lg:grid-cols-2 lg:py-20">
           <div>
-            <h1 className="font-display text-4xl font-bold leading-tight sm:text-6xl">Blush is the glow. Arooj is the climb.</h1>
-            <p className="mt-4 max-w-lg text-lg">In Urdu, عروج (arooj) is the rise to your highest point. Blush by Arooj is the colour that comes to your skin on the way there, one step at a time.</p>
+            <h1 className="font-display text-4xl font-bold leading-tight sm:text-6xl">Your glow. Your aura.</h1>
+            <p className="mt-4 max-w-lg text-lg">Simple skincare designed to bring out your natural radiance, one step at a time.</p>
           </div>
           <Mark className="mx-auto w-full max-w-sm text-rose lg:max-w-md" />
         </div>
@@ -20,7 +20,7 @@ const About = () => {
       <section className="wrap mt-14 grid gap-10 lg:grid-cols-2 lg:gap-16">
         <div>
           <h2 className="heading">How it started</h2>
-          <p className="mt-3 max-w-prose text-lg">Arooj Fatima started Blush by Arooj from home in 2024. Friends kept asking her the same thing: not which serum is best, but which one goes on first.</p>
+          <p className="mt-3 max-w-prose text-lg">Arooj Fatima started Glow Aura from home in 2024. Friends kept asking her the same thing: not which serum is best, but which one goes on first.</p>
           <p className="mt-4 max-w-prose text-lg">So the shop is arranged around that question. Every face product carries a step number, and the routine finder fills in the rest.</p>
         </div>
         <div>

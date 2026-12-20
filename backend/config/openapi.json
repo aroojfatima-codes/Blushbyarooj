@@ -1,6 +1,6 @@
 {
   "openapi": "3.0.3",
-  "info": { "title": "Blush by Arooj store API: the part Roojiee AI may use", "version": "1.0.0" },
+  "info": { "title": "Glow Aura store API: the part Roojiee AI may use", "version": "1.0.0" },
   "servers": [{ "url": "/api" }],
   "components": {
     "schemas": {

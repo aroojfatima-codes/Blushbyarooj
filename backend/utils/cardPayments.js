@@ -58,7 +58,7 @@ const createCheckout = async (order, email) => {
         customer_email: email,
         client_reference_id: metadata.orderId,
         metadata,
-        payment_intent_data: { metadata, description: `Blush by Arooj order ${metadata.orderId.slice(-8).toUpperCase()}` },
+        payment_intent_data: { metadata, description: `Glow Aura order ${metadata.orderId.slice(-8).toUpperCase()}` },
         // Charge exactly what checkout showed, not a converted local amount
         adaptive_pricing: { enabled: false },
         expires_at: expiresAt,

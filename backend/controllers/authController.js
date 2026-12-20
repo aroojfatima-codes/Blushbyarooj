@@ -97,7 +97,7 @@ const forgotPassword = asyncHandler(async (req, res) => {
       sendEmail({
         to: user.email,
         html: layout({ title, message, button: { url: link, label: 'Choose a new password' } }),
-        subject: 'Reset your Blush by Arooj password',
+        subject: 'Reset your Glow Aura password',
         text: `Open this link within 30 minutes to choose a new password:\n\n${link}\n\nIf you did not ask for this, ignore this email. Your password stays the same.`,
       }).catch((error) => console.error(`Password reset email was not sent: ${error.message}`));
     } else if (process.env.NODE_ENV !== 'production') {

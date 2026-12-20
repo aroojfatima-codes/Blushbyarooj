@@ -11,8 +11,8 @@ export function storeProfile(env: Pick<Env, 'MONGODB_URI' | 'MONGO_MODELS_DIR' |
   const models = path.resolve(__dirname, '../..', env.MONGO_MODELS_DIR ?? '../backend/models');
   const database = new MongoAdapter(env.MONGODB_URI, models);
   return {
-    name: 'store', assistant: 'Roojiee AI', business: 'Blush by Arooj', timeZone: 'Asia/Karachi', guestTenant: TENANT,
-    role: 'the friendly skincare assistant of Blush by Arooj, an online skincare shop in Pakistan.',
+    name: 'store', assistant: 'Roojiee AI', business: 'Glow Aura', timeZone: 'Asia/Karachi', guestTenant: TENANT,
+    role: 'the friendly skincare assistant of Glow Aura, an online skincare shop in Pakistan.',
     facts: [
       'A routine has five steps, always in this order: 1 cleanse (Cleansers), 2 tone (Toners), 3 treat (Serums, Acne Treatment, Anti-Aging, Brightening, Eye Care, Face Masks, Exfoliators), 4 moisturise (Moisturizers), 5 protect (Sunscreen, mornings only).',
       'Skin types, an hour after washing: tight means dry, shiny all over means oily, shiny on the forehead and nose only means combination, stinging or redness means sensitive, comfortable means normal.',

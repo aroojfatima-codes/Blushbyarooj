@@ -3,7 +3,7 @@ export const AI_URL = process.env.REACT_APP_AI_URL || 'http://localhost:5050';
 
 // Change the shop's public details here. Every page reads them from this one place.
 export const STORE = {
-  name: 'Blush by Arooj',
+  name: 'Glow Aura',
   email: 'blushby@artdevelopers.site',
   phone: '+92 300 123 4567',
   address: '123 Main Street, Gulberg, Lahore',

@@ -1,6 +1,6 @@
 # Roojiee AI
 
-The chat assistant for Blush by Arooj. It links itself to a backend when it starts, turns every table into safe tools for the language model, and never shows one customer another customer's data.
+The chat assistant for Glow Aura. It links itself to a backend when it starts, turns every table into safe tools for the language model, and never shows one customer another customer's data.
 
 Node.js, TypeScript, Express, Zod and Groq.
 

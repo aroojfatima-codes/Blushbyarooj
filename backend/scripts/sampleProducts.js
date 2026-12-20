@@ -76,7 +76,7 @@ module.exports = [
     countInStock: 60, isBestSeller: true, demoRatings: [5, 5, 5, 4],
   },
   {
-    title: 'Rosewater Gel Cleanser', brand: 'Blush by Arooj', category: 'Face Care', subCategory: 'Cleansers',
+    title: 'Rosewater Gel Cleanser', brand: 'Glow Aura', category: 'Face Care', subCategory: 'Cleansers',
     description: 'A light foaming gel with rosewater that lifts oil, dust and sunscreen at the end of a hot day.',
     price: 1290, image: img('rosewater-gel-cleanser'), volume: '100 ml',
     skinType: ['Oily', 'Combination', 'Acne-prone'], ingredients: ['Rosewater', 'Glycerin', 'Aloe Vera'],
@@ -85,7 +85,7 @@ module.exports = [
     countInStock: 64, isNewArrival: true, isBestSeller: true, demoRatings: [5, 4, 5],
   },
   {
-    title: 'Oat Milk Cream Cleanser', brand: 'Blush by Arooj', category: 'Face Care', subCategory: 'Cleansers',
+    title: 'Oat Milk Cream Cleanser', brand: 'Glow Aura', category: 'Face Care', subCategory: 'Cleansers',
     description: 'A creamy, low-foam cleanser for skin that feels tight after washing.',
     price: 1450, image: img('oat-cream-cleanser'), volume: '200 ml',
     skinType: ['Dry', 'Sensitive', 'Normal'], ingredients: ['Oat Extract', 'Glycerin', 'Squalane'],
@@ -94,7 +94,7 @@ module.exports = [
     countInStock: 38, demoRatings: [5, 4],
   },
   {
-    title: 'Gulab Rosewater Toner', brand: 'Blush by Arooj', category: 'Face Care', subCategory: 'Toners',
+    title: 'Gulab Rosewater Toner', brand: 'Glow Aura', category: 'Face Care', subCategory: 'Toners',
     description: 'Steam-distilled rosewater in a simple toner. Use it after cleansing, or whenever skin feels hot.',
     price: 850, image: img('gulab-toner'), volume: '120 ml',
     skinType: ['All'], ingredients: ['Rosewater', 'Glycerin'],
@@ -103,7 +103,7 @@ module.exports = [
     countInStock: 90, isBestSeller: true, isFeatured: true, demoRatings: [5, 5, 4, 5],
   },
   {
-    title: 'Green Tea Pore Toner', brand: 'Blush by Arooj', category: 'Face Care', subCategory: 'Toners',
+    title: 'Green Tea Pore Toner', brand: 'Glow Aura', category: 'Face Care', subCategory: 'Toners',
     description: 'A fresh toner with green tea and a little salicylic acid for skin that gets shiny by midday.',
     price: 1150, image: img('green-tea-toner'), volume: '150 ml',
     skinType: ['Oily', 'Combination', 'Acne-prone'], ingredients: ['Green Tea', 'Salicylic Acid', 'Panthenol'],
@@ -112,7 +112,7 @@ module.exports = [
     countInStock: 47, demoRatings: [4],
   },
   {
-    title: 'Daily Gel Moisturiser', brand: 'Blush by Arooj', category: 'Face Care', subCategory: 'Moisturizers',
+    title: 'Daily Gel Moisturiser', brand: 'Glow Aura', category: 'Face Care', subCategory: 'Moisturizers',
     description: 'An oil-free gel that moisturises without shine. Made for Karachi humidity.',
     price: 1690, image: img('daily-gel-moisturiser'), volume: '50 ml',
     skinType: ['Oily', 'Combination', 'Normal', 'Acne-prone'], ingredients: ['Hyaluronic Acid', 'Aloe Vera', 'Niacinamide'],
@@ -121,7 +121,7 @@ module.exports = [
     countInStock: 58, isFeatured: true, isBestSeller: true, demoRatings: [5, 5, 4],
   },
   {
-    title: 'Ceramide Rich Cream', brand: 'Blush by Arooj', category: 'Face Care', subCategory: 'Moisturizers',
+    title: 'Ceramide Rich Cream', brand: 'Glow Aura', category: 'Face Care', subCategory: 'Moisturizers',
     description: 'A thick, comforting cream for dry skin and cold, dry winters.',
     price: 2190, image: img('ceramide-rich-cream'), volume: '50 ml',
     skinType: ['Dry', 'Sensitive', 'Normal'], ingredients: ['Ceramides', 'Shea Butter', 'Squalane'],
@@ -130,7 +130,7 @@ module.exports = [
     countInStock: 33, isNewArrival: true, demoRatings: [5, 4, 5],
   },
   {
-    title: 'Centella Calming Serum', brand: 'Blush by Arooj', category: 'Face Care', subCategory: 'Serums',
+    title: 'Centella Calming Serum', brand: 'Glow Aura', category: 'Face Care', subCategory: 'Serums',
     description: 'A soothing serum for skin that reacts easily or looks red.',
     price: 1990, image: img('centella-serum'), volume: '30 ml',
     skinType: ['Sensitive', 'Normal', 'Dry', 'Acne-prone'], ingredients: ['Centella Asiatica', 'Panthenol', 'Glycerin'],
@@ -139,7 +139,7 @@ module.exports = [
     countInStock: 41, demoRatings: [5, 4],
   },
   {
-    title: 'Clear Gel Sunscreen SPF 50', brand: 'Blush by Arooj', category: 'Sun Care', subCategory: 'Sunscreen',
+    title: 'Clear Gel Sunscreen SPF 50', brand: 'Glow Aura', category: 'Sun Care', subCategory: 'Sunscreen',
     description: 'A clear gel sunscreen that leaves no white cast on any skin tone.',
     price: 1890, image: img('gel-sunscreen-spf-50'), volume: '50 ml',
     skinType: ['Oily', 'Combination', 'Normal', 'Acne-prone'], ingredients: ['UV Filters', 'Aloe Vera', 'Vitamin E'],
@@ -148,7 +148,7 @@ module.exports = [
     countInStock: 72, isBestSeller: true, isFeatured: true, demoRatings: [5, 5, 5, 4],
   },
   {
-    title: 'Salicylic Acid 2% Solution', brand: 'Blush by Arooj', category: 'Face Care', subCategory: 'Acne Treatment',
+    title: 'Salicylic Acid 2% Solution', brand: 'Glow Aura', category: 'Face Care', subCategory: 'Acne Treatment',
     description: 'A leave-on exfoliating solution for clogged pores and blackheads.',
     price: 1590, image: img('salicylic-treatment'), volume: '30 ml',
     skinType: ['Oily', 'Combination', 'Acne-prone'], ingredients: ['Salicylic Acid', 'Witch Hazel'],
@@ -157,7 +157,7 @@ module.exports = [
     countInStock: 4, demoRatings: [4, 5],
   },
   {
-    title: 'Multani Mitti Clay Mask', brand: 'Blush by Arooj', category: 'Face Care', subCategory: 'Face Masks',
+    title: 'Multani Mitti Clay Mask', brand: 'Glow Aura', category: 'Face Care', subCategory: 'Face Masks',
     description: "Fuller's earth in a ready-mixed paste, so there is no powder to measure.",
     price: 950, image: img('multani-mitti-mask'), weight: '100 g',
     skinType: ['Oily', 'Combination'], ingredients: ['Multani Mitti', 'Rosewater', 'Glycerin'],
@@ -166,7 +166,7 @@ module.exports = [
     countInStock: 55, demoRatings: [5, 4, 4],
   },
   {
-    title: 'Caffeine Under-Eye Gel', brand: 'Blush by Arooj', category: 'Face Care', subCategory: 'Eye Care',
+    title: 'Caffeine Under-Eye Gel', brand: 'Glow Aura', category: 'Face Care', subCategory: 'Eye Care',
     description: 'A cooling gel for tired-looking eyes after a late night.',
     price: 1390, image: img('caffeine-eye-gel'), volume: '15 ml',
     skinType: ['All'], ingredients: ['Caffeine', 'Hyaluronic Acid', 'Cucumber'],
@@ -175,7 +175,7 @@ module.exports = [
     countInStock: 0, demoRatings: [4],
   },
   {
-    title: 'Beeswax Lip Balm', brand: 'Blush by Arooj', category: 'Face Care', subCategory: 'Lip Care',
+    title: 'Beeswax Lip Balm', brand: 'Glow Aura', category: 'Face Care', subCategory: 'Lip Care',
     description: 'A plain, unscented balm for dry lips.',
     price: 450, image: img('lip-balm'), weight: '4.5 g',
     skinType: ['All'], ingredients: ['Beeswax', 'Almond Oil', 'Vitamin E'],
@@ -184,7 +184,7 @@ module.exports = [
     countInStock: 3, demoRatings: [5, 5],
   },
   {
-    title: 'Almond Hand Cream', brand: 'Blush by Arooj', category: 'Body Care', subCategory: 'Hand Cream',
+    title: 'Almond Hand Cream', brand: 'Glow Aura', category: 'Body Care', subCategory: 'Hand Cream',
     description: 'A quick-drying hand cream that does not leave fingerprints on your phone.',
     price: 690, image: img('almond-hand-cream'), volume: '75 ml',
     skinType: ['All', 'Dry'], ingredients: ['Almond Oil', 'Glycerin', 'Shea Butter'],
@@ -193,7 +193,7 @@ module.exports = [
     countInStock: 80, demoRatings: [4, 4],
   },
   {
-    title: 'Coconut Body Wash', brand: 'Blush by Arooj', category: 'Bath & Shower', subCategory: 'Body Wash',
+    title: 'Coconut Body Wash', brand: 'Glow Aura', category: 'Bath & Shower', subCategory: 'Body Wash',
     description: 'A creamy body wash that rinses clean, even in hard water.',
     price: 990, image: img('coconut-body-wash'), volume: '300 ml',
     skinType: ['All'], ingredients: ['Coconut Extract', 'Glycerin'],
@@ -202,7 +202,7 @@ module.exports = [
     countInStock: 66, demoRatings: [4, 5],
   },
   {
-    title: 'Amla Strengthening Shampoo', brand: 'Blush by Arooj', category: 'Hair Care', subCategory: 'Shampoo',
+    title: 'Amla Strengthening Shampoo', brand: 'Glow Aura', category: 'Hair Care', subCategory: 'Shampoo',
     description: 'A sulphate-free shampoo with amla for hair that feels thin or weighed down.',
     price: 1190, image: img('amla-shampoo'), volume: '250 ml',
     skinType: ['All'], ingredients: ['Amla', 'Reetha', 'Panthenol'],
@@ -211,7 +211,7 @@ module.exports = [
     countInStock: 52, demoRatings: [4, 4, 5],
   },
   {
-    title: 'Argan Smooth Conditioner', brand: 'Blush by Arooj', category: 'Hair Care', subCategory: 'Conditioner',
+    title: 'Argan Smooth Conditioner', brand: 'Glow Aura', category: 'Hair Care', subCategory: 'Conditioner',
     description: 'A daily conditioner that makes wet hair easier to comb.',
     price: 1190, image: img('argan-conditioner'), volume: '250 ml',
     skinType: ['All'], ingredients: ['Argan Oil', 'Panthenol'],
@@ -220,7 +220,7 @@ module.exports = [
     countInStock: 49, demoRatings: [4],
   },
   {
-    title: 'Black Seed Hair Oil', brand: 'Blush by Arooj', category: 'Hair Care', subCategory: 'Hair Oil',
+    title: 'Black Seed Hair Oil', brand: 'Glow Aura', category: 'Hair Care', subCategory: 'Hair Oil',
     description: 'Cold-pressed kalonji and coconut oil for a weekly champi.',
     price: 890, image: img('black-seed-hair-oil'), volume: '100 ml',
     skinType: ['All'], ingredients: ['Black Seed Oil', 'Coconut Oil'],
@@ -229,7 +229,7 @@ module.exports = [
     countInStock: 70, isBestSeller: true, demoRatings: [5, 4, 5],
   },
   {
-    title: 'Oud Rose Body Mist', brand: 'Blush by Arooj', category: 'Fragrance',
+    title: 'Oud Rose Body Mist', brand: 'Glow Aura', category: 'Fragrance',
     description: 'A light body mist: rose first, warm oud underneath.',
     price: 2450, image: img('oud-rose-mist'), volume: '100 ml',
     skinType: ['All'], ingredients: ['Rose', 'Oud', 'Alcohol'],
@@ -238,7 +238,7 @@ module.exports = [
     countInStock: 28, isNewArrival: true, demoRatings: [5],
   },
   {
-    title: 'Charcoal Face Wash for Men', brand: 'Blush by Arooj', category: "Men's Grooming", subCategory: 'Cleansers',
+    title: 'Charcoal Face Wash for Men', brand: 'Glow Aura', category: "Men's Grooming", subCategory: 'Cleansers',
     description: 'A straightforward face wash for oily skin and beard areas.',
     price: 990, image: img('charcoal-face-wash'), volume: '100 ml',
     skinType: ['Oily', 'Combination', 'Normal'], ingredients: ['Charcoal', 'Menthol', 'Glycerin'],
@@ -247,7 +247,7 @@ module.exports = [
     countInStock: 61, demoRatings: [4, 4],
   },
   {
-    title: 'Five-Step Starter Set', brand: 'Blush by Arooj', category: 'Gift Sets',
+    title: 'Five-Step Starter Set', brand: 'Glow Aura', category: 'Gift Sets',
     description: 'One product for each step: cleanser, toner, serum, moisturiser and sunscreen, in a box ready to gift.',
     price: 5990, originalPrice: 7710, image: img('five-step-starter-set'),
     skinType: ['All'], ingredients: ['See each product'],
