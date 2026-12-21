@@ -155,7 +155,7 @@ const ProductDetails = () => {
   const facts = [['Skin type', product.skinType.includes('All') ? 'All skin types' : product.skinType.join(', ')], ['Size', product.volume || product.weight], ['Key ingredients', product.ingredients.join(', ')]].filter(([, v]) => v);
 
   return (
-    <div className="wrap pt-5 lg:pt-8">
+    <div className="wrap pb-24 pt-5 md:pb-8 lg:pt-8">
       <Breadcrumbs trail={[{ label: 'Shop', to: '/products' }, { label: product.category, to: `/products?category=${encodeURIComponent(product.category)}` }, { label: product.title }]} />
 
       <div className="grid items-start gap-8 md:grid-cols-2 lg:gap-14">

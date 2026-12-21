@@ -62,6 +62,7 @@ const RoojieeChat = () => {
   const input = useRef(null);
   const opener = useRef(null);
   const end = useRef(null);
+  const panel = useRef(null);
   const key = `roojieeChat:${user?._id || 'guest'}`;
 
   // Each person has their own chat. Signing in or out switches to theirs.
@@ -88,9 +89,69 @@ const RoojieeChat = () => {
   }, [open]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [messages, busy, open]);
 
+  // The input grows with the text, up to about 5 lines, and never scrolls sideways
+  useEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  }, [text, open]);
+
+  // Keep the chat above the phone keyboard, using the real visible height
+  useEffect(() => {
+    if (!open || !window.visualViewport) return undefined;
+    const viewport = window.visualViewport;
+    const fit = () => {
+      const el = panel.current;
+      if (!el) return;
+      if (window.innerWidth >= 640) {
+        el.style.height = '';
+        el.style.top = '';
+        el.style.bottom = '';
+        return;
+      }
+      el.style.height = `${viewport.height}px`;
+      el.style.top = `${viewport.offsetTop}px`;
+      el.style.bottom = 'auto';
+    };
+    fit();
+    viewport.addEventListener('resize', fit);
+    viewport.addEventListener('scroll', fit);
+    window.addEventListener('resize', fit);
+    return () => {
+      viewport.removeEventListener('resize', fit);
+      viewport.removeEventListener('scroll', fit);
+      window.removeEventListener('resize', fit);
+    };
+  }, [open]);
+
   const close = () => setOpen(false);
   // On a phone the chat covers the page, so following a link closes it
   const leave = () => { if (window.innerWidth < 640) setOpen(false); };
+
+  // Escape closes the chat, and Tab stays inside it while it is open
+  const onPanelKey = (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const nodes = panel.current?.querySelectorAll(
+      'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    const list = [...(nodes || [])].filter((n) => n.offsetParent !== null);
+    if (!list.length) return;
+    const first = list[0];
+    const last = list[list.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
   const add = (m) => setMessages((all) => [...all, m]);
 
   const send = async (words) => {
@@ -161,9 +222,11 @@ const RoojieeChat = () => {
 
       {open && (
         <section
+          ref={panel}
           role="dialog"
+          aria-modal="true"
           aria-label="Chat with Roojiee AI"
-          onKeyDown={(e) => e.key === 'Escape' && close()}
+          onKeyDown={onPanelKey}
           className="fixed inset-0 z-40 flex animate-fade-in flex-col bg-page sm:inset-auto sm:bottom-6 sm:right-6 sm:h-[min(42rem,calc(100dvh-3rem))] sm:w-[25rem] sm:overflow-hidden sm:rounded-[2rem] sm:border sm:border-line sm:shadow-2xl"
         >
           <div className="flex items-center gap-3 bg-rose-soft px-4 py-3">
@@ -230,10 +293,13 @@ const RoojieeChat = () => {
                 placeholder="Ask about skin, products or orders"
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
-                className="control max-h-32 min-h-[48px] flex-1 resize-none !rounded-3xl !px-4 !py-3"
+                className="control max-h-32 min-h-[48px] min-w-0 flex-1 resize-none overflow-y-auto !rounded-3xl !px-4 !py-3"
               />
-              <button type="submit" disabled={!text.trim() || busy} aria-label="Send" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-rose text-rose-on transition hover:bg-rose-strong active:scale-95 disabled:opacity-50"><FiArrowUp className="h-6 w-6" aria-hidden="true" /></button>
+              <button type="submit" disabled={!text.trim() || busy} aria-label="Send" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-rose text-rose-on transition duration-150 hover:bg-rose-strong active:scale-95 disabled:opacity-50"><FiArrowUp className="h-6 w-6" aria-hidden="true" /></button>
             </div>
+            {2000 - text.length <= 300 && (
+              <p className="mt-1 text-right text-xs text-muted" aria-live="polite">{2000 - text.length} characters left</p>
+            )}
             <p className="mt-2 text-xs text-muted">AI can make mistakes. Please don't share card numbers or passwords.</p>
           </form>
         </section>

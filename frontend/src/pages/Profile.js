@@ -11,6 +11,7 @@ import Alert from '../components/UI/Alert';
 import Button from '../components/UI/Button';
 import { PasswordField, TextField } from '../components/UI/Field';
 import AddressFields from '../components/Cart/AddressFields';
+import { PasswordRule } from './SignUp';
 
 // Each section saves on its own. The button wakes up only when there is something to save.
 const Section = ({ title, children, form, onSubmit, dirty, saveLabel }) => (
@@ -94,7 +95,10 @@ const Profile = () => {
           <Section title="Password" form={pass} onSubmit={savePassword} dirty={dirty.pass} saveLabel="Change password">
             <div className="grid gap-5 sm:grid-cols-2">
               <PasswordField label="Current password" hint={user.usesGoogle ? 'Leave empty if you have only used Google to sign in' : undefined} autoComplete="current-password" {...pass.field('currentPassword')} />
-              <PasswordField label="New password" autoComplete="new-password" {...pass.field('newPassword')} />
+              <div className="space-y-2">
+                <PasswordField label="New password" autoComplete="new-password" {...pass.field('newPassword')} />
+                <PasswordRule value={pass.values.newPassword} />
+              </div>
             </div>
           </Section>
         </div>

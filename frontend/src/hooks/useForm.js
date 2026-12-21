@@ -6,6 +6,7 @@ import { validate } from '../utils/validators';
 export const useForm = (initial, rules) => {
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState({});
+  const [touched, setTouched] = useState({});
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const formRef = useRef(null);
@@ -25,16 +26,25 @@ export const useForm = (initial, rules) => {
     });
   };
 
-  const field = (name) => ({
-    name,
-    value: values[name] ?? '',
-    error: errors[name],
-    onChange: (e) => setValue(name, e.target.type === 'checkbox' ? e.target.checked : e.target.value),
-    onBlur: () => {
-      // An untouched empty field is not a mistake yet
-      if (values[name]) setErrors((e) => ({ ...e, [name]: rules[name]?.(values[name], values) || '' }));
-    },
-  });
+  const field = (name) => {
+    const value = values[name];
+    const rule = rules[name];
+    const plain = typeof value === 'string' || typeof value === 'number';
+    const ok =
+      Boolean(touched[name]) && plain && String(value ?? '').trim() !== '' && !(rule && rule(value, values));
+    return {
+      name,
+      value: value ?? '',
+      error: errors[name],
+      valid: ok,
+      onChange: (e) => setValue(name, e.target.type === 'checkbox' ? e.target.checked : e.target.value),
+      onBlur: () => {
+        setTouched((t) => ({ ...t, [name]: true }));
+        // An untouched empty field is not a mistake yet
+        if (values[name]) setErrors((e) => ({ ...e, [name]: rules[name]?.(values[name], values) || '' }));
+      },
+    };
+  };
 
   const submit = (save) => async (event) => {
     event?.preventDefault();
