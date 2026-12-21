@@ -32,8 +32,8 @@ const Orders = () => {
                   <StatusBadge status={o.orderStatus} unpaid={awaitsPayment(o)} />
                 </div>
                 <p className="text-sm text-muted">Placed {formatDate(o.createdAt)}</p>
-                <div className="mt-3 flex items-center gap-2">
-                  {o.orderItems.slice(0, 4).map((i) => <span key={i._id} className="h-16 w-14 overflow-hidden rounded-lg bg-rose-soft"><ProductImage src={i.image} alt={i.name} className="h-full w-full" /></span>)}
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {o.orderItems.slice(0, 4).map((i) => <span key={i._id} className="h-14 w-12 overflow-hidden rounded-lg bg-rose-soft sm:h-16 sm:w-14"><ProductImage src={i.image} alt={i.name} className="h-full w-full" /></span>)}
                   {o.orderItems.length > 4 && <span className="px-1 text-sm text-muted">and {o.orderItems.length - 4} more</span>}
                   <span className="ml-auto text-right"><span className="block font-semibold tabular-nums">{formatPrice(o.totalPrice)}</span><span className="text-sm text-muted">{plural(o.orderItems.reduce((s, i) => s + i.qty, 0), 'item')}</span></span>
                   <FiChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />

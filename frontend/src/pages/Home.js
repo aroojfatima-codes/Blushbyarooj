@@ -79,7 +79,7 @@ const Categories = () => {
         {data.slice(0, 8).map(({ _id, count, image }) => (
           <li key={_id}>
             <Link to={`/products?category=${encodeURIComponent(_id)}`} className={`group flex h-full flex-col items-center overflow-hidden rounded-2xl px-2 pb-4 pt-3 text-center sm:flex-row sm:gap-1 sm:p-3 sm:text-left ${tintOf(_id)}`}>
-              <ProductImage src={image} className="h-28 w-auto shrink-0 transition-transform duration-300 group-hover:-translate-y-1" />
+              <ProductImage src={image} className="h-28 w-auto shrink-0 transition-transform duration-200 group-hover:-translate-y-1" />
               <span className="min-w-0"><span className="block font-semibold leading-tight group-hover:underline">{_id}</span><span className="text-sm">{plural(count, 'product')}</span></span>
             </Link>
           </li>

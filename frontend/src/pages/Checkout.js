@@ -21,13 +21,22 @@ const FIELDS = Object.keys(rules);
 const pick = (from = {}) => Object.fromEntries(FIELDS.map((k) => [k, from[k] || '']));
 
 const Progress = ({ stage }) => (
-  <ol className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium sm:gap-x-4" aria-label="Checkout progress">
+  <ol className="mt-5 grid grid-cols-3 gap-2 sm:gap-4" aria-label="Checkout progress">
     {['Cart', 'Delivery', 'Check'].map((label, i) => {
       const done = i < stage;
+      const current = i === stage;
       return (
-        <li key={label} aria-current={i === stage ? 'step' : undefined} className={`flex items-center gap-2 ${i > stage ? 'text-muted' : ''} ${i < 2 ? 'after:ml-1 after:h-px after:w-3 after:bg-field xs:after:w-6 sm:after:ml-3 sm:after:w-10' : ''}`}>
-          <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${done ? 'bg-pista text-pista-ink' : i === stage ? 'bg-ink text-page' : 'border border-field'}`}>{done ? <FiCheck aria-label="Done" /> : i + 1}</span>
-          {label}
+        <li key={label} aria-current={current ? 'step' : undefined} className="min-w-0">
+          <span
+            aria-hidden="true"
+            className={`block h-1.5 rounded-full transition-colors duration-200 ${done ? 'bg-pista-ink' : current ? 'bg-rose' : 'bg-line'}`}
+          />
+          <span className={`mt-2 flex items-center gap-1.5 text-xs font-medium sm:text-sm ${done ? 'text-pista-ink' : current ? 'text-ink' : 'text-muted'}`}>
+            <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[0.65rem] ${done ? 'bg-pista text-pista-ink' : current ? 'bg-rose text-rose-on' : 'border border-field'}`}>
+              {done ? <FiCheck className="h-3 w-3" aria-hidden="true" /> : i + 1}
+            </span>
+            <span className="truncate">{label}</span>
+          </span>
         </li>
       );
     })}
@@ -123,18 +132,20 @@ const Checkout = () => {
 
       <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_23rem] lg:gap-14">
         {stage === 1 ? (
-          <form ref={formRef} onSubmit={toReview} noValidate>
+          <form ref={formRef} onSubmit={toReview} noValidate className="pb-24 md:pb-0">
             <AddressFields field={field} withEmail />
             <label className="mt-5 flex min-h-[44px] cursor-pointer items-center gap-3">
               <input type="checkbox" className="check" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Save this address for next time
             </label>
-            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-              <Button variant="quiet" to="/cart">Back to cart</Button>
-              <Button type="submit" size="lg">Continue to check order</Button>
+            {/* On phones the total and the next step stay in reach */}
+            <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-line bg-page px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 md:static md:mt-6 md:justify-between md:border-0 md:bg-transparent md:p-0">
+              <Button variant="quiet" to="/cart" className="max-sm:px-3">Back<span className="hidden sm:inline">&nbsp;to cart</span></Button>
+              <p className="leading-tight md:hidden"><span className="block text-xs text-muted">Total</span><span className="font-semibold tabular-nums">{formatPrice(total)}</span></p>
+              <Button type="submit" size="lg" className="flex-1 md:flex-none">Continue to check order</Button>
             </div>
           </form>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-6 pb-28 md:pb-0">
             <section className="panel p-5">
               <div className="flex items-start justify-between gap-4">
                 <h2 className="font-display text-xl font-bold">Deliver to</h2>
@@ -166,10 +177,14 @@ const Checkout = () => {
             {order.formError && (
               <Alert title="Your order was not placed" action={<Button size="sm" variant="secondary" to="/cart">Review cart</Button>}>{order.formError.replace(/\.$/, '')}. Nothing has been charged, and your cart is unchanged.</Alert>
             )}
-            <Button full size="lg" loading={order.saving} loadingText={payment === 'Card' ? 'Opening secure payment' : 'Placing your order'} onClick={placeOrder}>
-              {payment === 'Card' ? `Continue to pay ${charge}` : `Place order, ${formatPrice(total)}`}
-            </Button>
             <p className="flex items-center justify-center gap-2 text-center text-sm text-muted"><FiLock className="shrink-0" aria-hidden="true" /> {payment === 'Card' ? 'Stripe handles your card. We never see the number.' : 'You can cancel until it ships.'}</p>
+            {/* Sticky total and place button on phones; inline on larger screens */}
+            <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-line bg-page px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 md:static md:border-0 md:bg-transparent md:p-0">
+              <p className="leading-tight md:hidden"><span className="block text-xs text-muted">Total to pay</span><span className="text-lg font-semibold tabular-nums">{formatPrice(total)}</span></p>
+              <Button size="lg" className="flex-1" loading={order.saving} loadingText={payment === 'Card' ? 'Opening secure payment' : 'Placing your order'} onClick={placeOrder}>
+                {payment === 'Card' ? `Continue to pay ${charge}` : `Place order, ${formatPrice(total)}`}
+              </Button>
+            </div>
           </div>
         )}
 

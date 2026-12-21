@@ -36,9 +36,9 @@ module.exports = {
         loadbar: { '0%': { transform: 'translateX(-100%)' }, '100%': { transform: 'translateX(250%)' } },
       },
       animation: {
-        rise: 'rise .7s cubic-bezier(.2,.8,.2,1) both',
-        'fade-in': 'fade-in .25s ease-out both',
-        pop: 'pop .3s ease-out',
+        rise: 'rise .22s cubic-bezier(.2,.8,.2,1) both',
+        'fade-in': 'fade-in .2s ease-out both',
+        pop: 'pop .2s ease-out',
         climb: 'climb 1.1s ease-in-out infinite',
         loadbar: 'loadbar 1.1s ease-in-out infinite',
       },
