@@ -21,7 +21,7 @@ const Cart = () => {
   // Prices and stock may have changed since these were added
   useEffect(() => {
     if (!cartItems.length) return;
-    productService.getProducts({ ids: cartItems.map((i) => i._id).join(','), limit: 100 }).then(({ data }) => syncCart(data)).catch(() => {});
+    productService.getLatest(cartItems.map((i) => i._id)).then(({ data }) => syncCart(data)).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!cartItems.length) {
