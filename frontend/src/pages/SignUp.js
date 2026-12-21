@@ -14,7 +14,7 @@ import { PasswordField, TextField } from '../components/UI/Field';
 export const PasswordRule = ({ value }) => {
   const ok = value.length >= 8;
   return (
-    <p className={`-mt-3 flex items-center gap-2 text-sm ${ok ? 'font-medium text-pista-ink' : 'text-muted'}`}>
+    <p className={`flex items-center gap-2 text-sm ${ok ? 'font-medium text-pista-ink' : 'text-muted'}`}>
       <span className={`grid h-5 w-5 place-items-center rounded-full ${ok ? 'bg-pista' : 'border border-field'}`}>{ok && <FiCheck className="h-3.5 w-3.5" aria-hidden="true" />}</span>
       At least 8 characters{ok ? '' : value ? ` (${8 - value.length} to go)` : ''}
     </p>
@@ -38,8 +38,10 @@ const SignUp = () => {
         {formError && <Alert title="Your account was not created">{formError}</Alert>}
         <TextField label="Full name" autoComplete="name" maxLength={50} {...field('name')} />
         <TextField label="Email" hint="For order updates and resetting your password" type="email" inputMode="email" autoComplete="email" {...field('email')} />
-        <PasswordField label="Password" autoComplete="new-password" {...field('password')} />
-        <PasswordRule value={values.password} />
+        <div className="space-y-2">
+          <PasswordField label="Password" autoComplete="new-password" {...field('password')} />
+          <PasswordRule value={values.password} />
+        </div>
         <Button full size="lg" type="submit" loading={saving} loadingText="Creating your account">Create account</Button>
       </form>
       <p className="mt-6 text-center">Already have an account? <Link to="/signin" state={{ ...state, email: values.email }} className="link">Sign in</Link></p>

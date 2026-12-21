@@ -24,8 +24,10 @@ const ResetPassword = () => {
     <AuthPage title="Choose a new password">
       <form ref={formRef} onSubmit={save} noValidate className="space-y-5">
         {formError && <Alert title="Your password was not changed" action={<Link to="/forgot-password" className="link">Get a new link</Link>}>{formError}</Alert>}
-        <PasswordField label="New password" autoComplete="new-password" {...field('password')} />
-        <PasswordRule value={values.password} />
+        <div className="space-y-2">
+          <PasswordField label="New password" autoComplete="new-password" {...field('password')} />
+          <PasswordRule value={values.password} />
+        </div>
         <Button full size="lg" type="submit" loading={saving} loadingText="Saving">Save password and sign in</Button>
       </form>
     </AuthPage>

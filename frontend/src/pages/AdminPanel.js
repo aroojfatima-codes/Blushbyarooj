@@ -101,7 +101,7 @@ const ProductForm = ({ product, onSaved, onClose, setDirty }) => {
       {formError && <Alert title="Not saved">{formError}</Alert>}
       <TextField label="Product name" maxLength={100} {...field('title')} />
       <TextField label="Brand" {...field('brand')} />
-      <TextArea label="Description" rows={3} maxLength={2000} {...field('description')} />
+      <TextArea label="Description" rows={4} maxLength={2000} {...field('description')} />
       <div>
         <p className="mb-1.5 font-medium">Image</p>
         <div className="flex items-center gap-4">
@@ -130,7 +130,7 @@ const ProductForm = ({ product, onSaved, onClose, setDirty }) => {
       <TextField label="Size" optional placeholder="50 ml" {...field('volume')} />
       <TextField label="Benefits" optional hint="Separate with commas" {...field('benefits')} />
       <TextField label="Key ingredients" optional hint="Separate with commas" {...field('ingredients')} />
-      <TextArea label="How to use" optional rows={3} maxLength={1000} {...field('howToUse')} />
+      <TextArea label="How to use" optional rows={4} maxLength={1000} {...field('howToUse')} />
       <fieldset>
         <legend className="mb-1 font-medium">Show as</legend>
         {[['isFeatured', 'Featured'], ['isBestSeller', 'Best seller'], ['isNewArrival', 'New in']].map(([k, l]) => <label key={k} className="flex min-h-[44px] items-center gap-2.5"><input type="checkbox" className="check" checked={values[k]} onChange={(e) => setValue(k, e.target.checked)} />{l}</label>)}

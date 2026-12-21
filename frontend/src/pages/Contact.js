@@ -47,10 +47,7 @@ const Contact = () => {
               <SelectField label="What is this about?" placeholder="Choose one" options={TOPICS} {...field('topic')} />
               {aboutOrder && <TextField label="Order number" optional maxLength={40} {...field('orderNumber')} />}
             </div>
-            <div>
-              <TextArea label="Message" rows={6} maxLength={MAX} {...field('message')} />
-              {values.message.length > MAX - 300 && <p className="mt-1 text-right text-sm text-muted">{MAX - values.message.length} characters left</p>}
-            </div>
+            <TextArea label="Message" rows={6} maxLength={MAX} {...field('message')} />
             <Button type="submit" size="lg" loading={saving} loadingText="Sending">Send message</Button>
           </form>
         )}
