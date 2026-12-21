@@ -6,12 +6,12 @@ import { Modal } from '../UI/Dialog';
 const Choice = ({ label, value, onChange, options }) => (
   <RadioGroup value={value} onChange={onChange} className="mb-6">
     <RadioGroup.Label className="mb-2 block font-medium">{label}</RadioGroup.Label>
-    <div className="flex gap-2">
+    <div className="grid grid-cols-3 gap-2">
       {options.map(([key, text]) => (
         <RadioGroup.Option
           key={key}
           value={key}
-          className="flex min-h-[48px] flex-1 cursor-pointer items-center justify-center rounded-xl border border-field px-2 text-center aria-checked:border-rose aria-checked:bg-rose-soft aria-checked:font-semibold"
+          className="flex min-h-[48px] min-w-0 cursor-pointer items-center justify-center rounded-xl border border-field px-1.5 text-center text-sm transition-colors duration-150 aria-checked:border-rose aria-checked:bg-rose-soft aria-checked:font-semibold"
         >
           {text}
         </RadioGroup.Option>

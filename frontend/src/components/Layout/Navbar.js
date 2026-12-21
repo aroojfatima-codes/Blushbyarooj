@@ -1,4 +1,4 @@
-import React, { Fragment } from 'react';
+import React, { Fragment, useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, Transition } from '@headlessui/react';
 import { FiGrid, FiHeart, FiHome, FiList, FiLogOut, FiMoon, FiPackage, FiSearch, FiShoppingBag, FiUser } from 'react-icons/fi';
@@ -73,11 +73,19 @@ const NAV = [['/products', 'Shop'], ['/routine', 'Routine finder'], ['/help', 'H
 const Navbar = ({ onOpenSettings, searchRef, searchOpen, setSearchOpen }) => {
   const { itemCount } = useCart();
   const { wishlistItems } = useWishlist();
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 8);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-page/90 backdrop-blur-lg">
-      <div className="wrap flex h-16 items-center gap-2 lg:h-[4.5rem] lg:gap-4">
-        <Link to="/" aria-label={`${STORE.name} home`} className="mr-auto shrink-0 rounded-lg lg:mr-2"><Logo /></Link>
+      <div className={`wrap flex items-center gap-2 transition-[height] duration-200 lg:gap-4 ${scrolled ? 'h-14 lg:h-16' : 'h-16 lg:h-[4.5rem]'}`}>
+        <Link to="/" aria-label={`${STORE.name} home`} className={`mr-auto shrink-0 rounded-lg transition-transform duration-200 lg:mr-2 ${scrolled ? 'scale-95' : ''}`}><Logo /></Link>
 
         <nav aria-label="Main" className="hidden md:block">
           <ul className="flex items-center">
@@ -139,7 +147,7 @@ export const BottomNav = () => {
       <ul className="grid grid-cols-5">
         {tabs.map(([to, label, Icon, count]) => (
           <li key={to}>
-            <NavLink to={to} end={to === '/'} className={({ isActive }) => `flex h-[3.75rem] flex-col items-center justify-center gap-0.5 rounded-full text-xs font-medium ${isActive ? 'bg-rose-soft font-semibold text-rose' : 'text-ink'}`}>
+            <NavLink to={to} end={to === '/'} className={({ isActive }) => `flex h-[3.75rem] flex-col items-center justify-center gap-0.5 rounded-full text-xs font-medium transition-colors duration-150 ${isActive ? 'bg-rose-soft font-semibold text-rose' : 'text-ink'}`}>
               <>
                   <span className="relative"><Icon className="h-6 w-6" aria-hidden="true" /><Badge count={count} /></span>
                   {label}

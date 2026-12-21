@@ -34,7 +34,7 @@ const QuickAdd = ({ product }) => {
       {inCart ? (
         <QuantityStepper filled label={product.title} value={inCart} max={product.countInStock} onChange={(q) => updateQuantity(product._id, q)} onRemove={() => removeFromCart(product._id)} />
       ) : (
-        <button type="button" onClick={() => addToCart(product)} aria-label={`Add ${product.title} to cart`} className="inline-flex h-11 items-center gap-1 rounded-full bg-rose pl-3 pr-4 font-semibold text-rose-on shadow-lg transition hover:bg-rose-strong active:scale-95">
+        <button type="button" onClick={() => addToCart(product)} aria-label={`Add ${product.title} to cart`} className="inline-flex h-11 items-center gap-1 rounded-full bg-rose pl-3 pr-4 font-semibold text-rose-on shadow-lg transition duration-150 hover:bg-rose-strong active:scale-95">
           <FiPlus className="h-5 w-5" strokeWidth={2.5} aria-hidden="true" /> Add
         </button>
       )}
@@ -48,10 +48,10 @@ const ProductCard = ({ product, headingLevel: Heading = 'h3' }) => {
 
   return (
     <article className="group relative flex h-full flex-col">
-      <div className={`relative overflow-hidden rounded-3xl ${tintFor(product)}`}>
+      <div className={`relative overflow-hidden rounded-3xl transition-shadow duration-200 group-hover:shadow-[0_12px_32px_rgb(42_16_32/0.14)] ${tintFor(product)}`}>
         <ProductImage
           src={product.image}
-          className={`aspect-[5/6] w-full transition-transform duration-300 ease-out group-hover:-translate-y-1.5 ${soldOut ? 'opacity-50' : ''}`}
+          className={`aspect-[5/6] w-full transition-transform duration-200 ease-out group-hover:scale-[1.03] ${soldOut ? 'opacity-50' : ''}`}
         />
         {(discount > 0 || soldOut || product.isNewArrival) && (
           <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-xs font-semibold sm:left-3 sm:top-3 sm:text-sm ${discount && !soldOut ? 'bg-rose text-rose-on' : 'bg-surface text-ink'}`}>

@@ -14,7 +14,7 @@ export const DeliveryProgress = () => {
         {left > 0 ? `Add ${formatPrice(left)} more for free delivery` : 'You get free delivery'}
       </p>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden="true">
-        <div className="h-full rounded-full bg-rose transition-[width] duration-500" style={{ width: `${Math.min(100, (subtotal / freeDeliveryFrom) * 100)}%` }} />
+        <div className="h-full rounded-full bg-rose transition-[width] duration-200" style={{ width: `${Math.min(100, (subtotal / freeDeliveryFrom) * 100)}%` }} />
       </div>
     </div>
   );

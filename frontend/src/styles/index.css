@@ -135,9 +135,13 @@
   }
 
   .control {
-    @apply block min-h-[48px] w-full rounded-xl border border-field bg-surface px-3.5 py-2.5 text-base text-ink placeholder:text-muted
-      hover:border-ink focus:border-rose focus:outline-none focus:ring-2 focus:ring-rose/30
+    @apply block min-h-[48px] w-full min-w-0 max-w-full rounded-xl border border-field bg-surface px-3.5 py-2.5 text-base text-ink placeholder:text-muted
+      transition-colors duration-150 hover:border-ink focus:border-rose focus:outline-none focus:ring-2 focus:ring-rose/30
       disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted;
+  }
+
+  textarea.control {
+    @apply overflow-x-hidden;
   }
 
   .control[aria-invalid='true'] {
