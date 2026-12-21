@@ -20,7 +20,9 @@ const emailContactMessage = async (message) => {
   if (!emailIsConfigured || !to.length) return;
   try {
     const { name, email, topic, orderNumber, message: body, createdAt } = message;
-    const when = new Date(createdAt || Date.now()).toLocaleString('en-PK');
+    const when = new Date(createdAt || Date.now()).toLocaleString('en-GB', {
+      day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi',
+    });
     const details = message.orderNumber ? ` (order ${message.orderNumber})` : '';
 
     await sendEmail({

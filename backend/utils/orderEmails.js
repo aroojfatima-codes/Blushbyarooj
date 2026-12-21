@@ -11,6 +11,10 @@ const site = () => (process.env.CLIENT_URL || 'http://localhost:3000').split(','
 
 const date = (value) =>
   new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Karachi' });
+const dateTime = (value) =>
+  new Date(value).toLocaleString('en-GB', {
+    day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi',
+  });
 const payment = (o) => {
   if (o.card?.refundedAt) return 'Card, refunded';
   if (o.paymentMethod === 'Card') return o.isPaid ? `Card, ${charge(o.card)} paid` : 'Card, not paid';
@@ -109,7 +113,7 @@ const buildStore = (order, user) => {
     subject: `New order ${number} - ${rupees(order.totalPrice)}`,
     text: [
       `New order ${number}`,
-      `Placed: ${new Date(order.createdAt).toLocaleString('en-PK')}`,
+      `Placed: ${dateTime(order.createdAt)}`,
       `Customer: ${customer}`,
       `Phone: ${a.phone}`,
       `Payment: ${payment(order)}`,
@@ -128,7 +132,7 @@ const buildStore = (order, user) => {
       message: `Order ${number} came in. Customer: ${customer}.`,
       button: { url, label: 'Open the admin panel' },
       body: `<p style="margin:0 0 4px;font-weight:bold;">Order ${number}</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eadbe3;border-bottom:1px solid #eadbe3;margin-bottom:20px;">${row('Placed', new Date(order.createdAt).toLocaleString('en-PK'))}${row('Customer', customer)}${row('Phone', a.phone || '-')}${row('Payment', payment(order))}${items.map(([l, v]) => row(l, v)).join('')}${row('Delivery', delivery)}${row('Total', rupees(order.totalPrice), true)}</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eadbe3;border-bottom:1px solid #eadbe3;margin-bottom:20px;">${row('Placed', dateTime(order.createdAt))}${row('Customer', customer)}${row('Phone', a.phone || '-')}${row('Payment', payment(order))}${items.map(([l, v]) => row(l, v)).join('')}${row('Delivery', delivery)}${row('Total', rupees(order.totalPrice), true)}</table>
 <p style="margin:0 0 24px;"><strong>Deliver to</strong><br>${address.map(escapeHtml).join('<br>')}</p>`,
     }),
   };
@@ -149,10 +153,11 @@ const emailCustomer = async (order, kind) => {
   if (!emailIsConfigured || !CONTENT[kind]) return;
   try {
     const user = await User.findById(order.user?._id || order.user);
+    // Tell the store first, without waiting, so a bad customer email cannot stop the alert
+    if (kind === 'confirmed') emailStore(order, user);
     const to = order.shippingAddress.email || user?.email;
     const name = (order.shippingAddress.fullName || user?.name || 'there').split(' ')[0];
     if (to) await sendEmail({ to, ...build(order, kind, name) });
-    if (kind === 'confirmed') await emailStore(order, user);
   } catch (error) {
     console.error(`Email "${kind}" for order ${order._id} was not sent: ${error.message}`);
   }
