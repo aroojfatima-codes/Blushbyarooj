@@ -8,6 +8,8 @@ const fresh = (promise) => promise.then((value) => { clearCache(); return value;
 
 export const productService = {
   getProducts: (params = {}) => cached(key('/products', params), () => body(api.get('/products', { params }))),
+  // Cart prices, stock and reviews must always be fresh, so this never uses the cache
+  getLatest: (ids) => body(api.get('/products', { params: { ids: Array.isArray(ids) ? ids.join(',') : ids, limit: 100 } })),
   getProductById: (id) => cached(`/products/${id}`, () => body(api.get(`/products/${id}`))),
   getBestsellerProducts: () => cached('/products/bestsellers', () => body(api.get('/products/bestsellers'))),
   getCategories: () => cached('/products/categories', () => body(api.get('/products/categories'))),
